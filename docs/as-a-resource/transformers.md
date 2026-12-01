@@ -147,7 +147,7 @@ You can also add additional global transformers as such:
 
 ```php
 ArtistData::from($artist)->transform(
-    TransformationContextFactory::create()->withGlobalTransformer(
+    TransformationContextFactory::create()->withTransformer(
         'string', 
         StringToUpperTransformer::class
     )
