@@ -73,6 +73,7 @@ use Spatie\LaravelData\Tests\Fakes\Models\DummyModel;
 use Spatie\LaravelData\Tests\Fakes\MultiData;
 use Spatie\LaravelData\Tests\Fakes\NestedData;
 use Spatie\LaravelData\Tests\Fakes\NestedNullableData;
+use Spatie\LaravelData\Tests\Fakes\RecursiveData;
 use Spatie\LaravelData\Tests\Fakes\SimpleData;
 use Spatie\LaravelData\Tests\Fakes\SimpleDataWithExplicitValidationRuleAttributeData;
 use Spatie\LaravelData\Tests\Fakes\SimpleDataWithOverwrittenRules;
@@ -2543,6 +2544,28 @@ it('can the validation rules for a data object', function () {
     ]);
 });
 
+
+it('bounds validation rule generation for recursive data objects', function () {
+    // Build a self-referential payload nested `depth` levels deep.
+    $buildPayload = function (int $depth): array {
+        $payload = ['name' => 'leaf'];
+
+        for ($i = 0; $i < $depth; $i++) {
+            $payload = ['name' => 'node', 'child' => $payload];
+        }
+
+        return $payload;
+    };
+
+    $shallow = RecursiveData::getValidationRules($buildPayload(3));
+    $deep = RecursiveData::getValidationRules($buildPayload(1000));
+
+    // A cycle guard stops recursion once a data class is revisited, so rule
+    // generation no longer follows the (attacker-controlled) payload depth: a
+    // deeply nested payload produces the same bounded rule set as a shallow one
+    // and cannot be used to exhaust CPU with O(depth) work.
+    expect($deep)->toEqual($shallow);
+});
 
 it('can apply custom rules onto array properties', function () {
     $dataClass = new class () extends Data {

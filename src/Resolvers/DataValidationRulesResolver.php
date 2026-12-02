@@ -34,7 +34,8 @@ class DataValidationRulesResolver
         string $class,
         array $fullPayload,
         ValidationPath $path,
-        DataRules $dataRules
+        DataRules $dataRules,
+        array $nestingChain = [],
     ): array {
         $dataClass = $this->dataClassFromValidationPayloadResolver->execute($class, $fullPayload, $path);
 
@@ -78,12 +79,21 @@ class DataValidationRulesResolver
                     $dataRules
                 );
 
-                $this->execute(
-                    $dataProperty->type->dataClass,
-                    $fullPayload,
-                    $propertyPath,
-                    $dataRules,
-                );
+                // Only recurse into a nested data class we are not already
+                // resolving. Without this guard a self- or mutually-referential
+                // data object would be followed to the depth of the (attacker-
+                // controlled) payload, making rule generation unbounded. This
+                // mirrors the cycle guard already used by
+                // DataValidationMessagesAndAttributesResolver.
+                if (! in_array($dataProperty->type->dataClass, $nestingChain)) {
+                    $this->execute(
+                        $dataProperty->type->dataClass,
+                        $fullPayload,
+                        $propertyPath,
+                        $dataRules,
+                        [...$nestingChain, $dataProperty->type->dataClass],
+                    );
+                }
 
                 continue;
             }
@@ -96,6 +106,7 @@ class DataValidationRulesResolver
                     $path,
                     $propertyPath,
                     $dataRules,
+                    $nestingChain,
                 );
 
                 continue;
@@ -132,6 +143,7 @@ class DataValidationRulesResolver
         ValidationPath $path,
         ValidationPath $propertyPath,
         DataRules $dataRules,
+        array $nestingChain = [],
     ): void {
         $this->resolveToplevelRules(
             $dataProperty,
@@ -156,7 +168,8 @@ class DataValidationRulesResolver
                 $collectionPayload,
                 $fullPayload,
                 $propertyPath,
-                $dataRules
+                $dataRules,
+                $nestingChain,
             );
 
             return;
@@ -166,7 +179,8 @@ class DataValidationRulesResolver
             $dataProperty,
             $fullPayload,
             $propertyPath,
-            $dataRules
+            $dataRules,
+            $nestingChain,
         );
     }
 
@@ -176,7 +190,12 @@ class DataValidationRulesResolver
         array $fullPayload,
         ValidationPath $propertyPath,
         DataRules $dataRules,
+        array $nestingChain = [],
     ): void {
+        if (in_array($itemDataClass->name, $nestingChain)) {
+            return;
+        }
+
         foreach ($collectionPayload as $key => $value) {
             $itemPath = $propertyPath->property($key);
 
@@ -190,7 +209,8 @@ class DataValidationRulesResolver
                 $itemDataClass->name,
                 $fullPayload,
                 $itemPath,
-                $dataRules
+                $dataRules,
+                [...$nestingChain, $itemDataClass->name],
             );
         }
     }
@@ -200,9 +220,10 @@ class DataValidationRulesResolver
         array $fullPayload,
         ValidationPath $propertyPath,
         DataRules $dataRules,
+        array $nestingChain = [],
     ): void {
-        $dataRules->addCollection($propertyPath, Rule::forEach(function (mixed $value, mixed $attribute) use ($fullPayload, $dataProperty) {
-            if (! is_array($value)) {
+        $dataRules->addCollection($propertyPath, Rule::forEach(function (mixed $value, mixed $attribute) use ($fullPayload, $dataProperty, $nestingChain) {
+            if (! is_array($value) || in_array($dataProperty->type->dataClass, $nestingChain)) {
                 return ['array'];
             }
 
@@ -210,7 +231,8 @@ class DataValidationRulesResolver
                 $dataProperty->type->dataClass,
                 $fullPayload,
                 ValidationPath::create($attribute),
-                DataRules::create()
+                DataRules::create(),
+                [...$nestingChain, $dataProperty->type->dataClass],
             );
 
             return collect($rules)->keyBy(
