@@ -32,7 +32,7 @@ class DataFromArrayResolver
 
         $data = $this->createData($dataClass, $properties);
 
-        foreach ($dataClass->properties as $property) {
+        foreach ($dataClass->properties->all() as $property) {
             if (
                 $property->isPromoted
                 || $property->isReadonly
@@ -80,7 +80,7 @@ class DataFromArrayResolver
         DataClass $dataClass,
         array $properties,
     ) {
-        $constructorParameters = $dataClass->constructorMethod?->parameters;
+        $constructorParameters = $dataClass->constructorMethod?->parameters->all();
 
         if ($constructorParameters === null) {
             return new $dataClass->name();
