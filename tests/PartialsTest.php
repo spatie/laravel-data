@@ -1624,6 +1624,39 @@ it('handles parsing except from request with mapped output name', function () {
     ]);
 });
 
+it('handles parsing includes of nested data from request with mapped output name', function () {
+    LazyData::setAllowedIncludes(['name']);
+
+    $dataClass = new class (
+        Lazy::create(fn () => LazyData::from('Rick Astley')),
+        Lazy::create(fn () => LazyData::collect(['Jon Bon Jovi'])),
+    ) extends Data {
+        public function __construct(
+            #[MapOutputName('main_artist')]
+            public Lazy|LazyData $mainArtist,
+            #[MapOutputName('guest_artists'), DataCollectionOf(LazyData::class)]
+            public Lazy|array $guestArtists,
+        ) {
+        }
+
+        public static function allowedRequestIncludes(): ?array
+        {
+            return ['mainArtist', 'guestArtists'];
+        }
+    };
+
+    $request = request()->merge(['include' => 'main_artist.name,guest_artists.name']);
+
+    $data = $dataClass->toResponse($request)->getData(assoc: true);
+
+    expect($data)->toBe([
+        'main_artist' => ['name' => 'Rick Astley'],
+        'guest_artists' => [
+            ['name' => 'Jon Bon Jovi'],
+        ],
+    ]);
+});
+
 it('handles circular dependencies', function () {
     $dataClass = new CircData(
         'test',
