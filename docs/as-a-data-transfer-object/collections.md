@@ -21,6 +21,17 @@ This opens up possibilities to create collections of Eloquent models:
 SongData::collect(Song::all()); // return an Eloquent collection of SongData objects
 ```
 
+Be aware that the returned Eloquent collection now contains data objects, not models. Code that treats an Eloquent
+collection as a collection of models, for example by eager loading relations on it with `load()` or `loadMissing()`,
+will fail because data objects have no relations to load. When the collection is passed to such code, convert it to
+a base Laravel collection instead:
+
+```php
+use Illuminate\Support\Collection;
+
+SongData::collect(Song::all(), Collection::class); // return a Laravel collection of SongData objects
+```
+
 Or use a paginator:
 
 ```php
