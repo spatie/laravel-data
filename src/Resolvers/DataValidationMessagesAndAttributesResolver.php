@@ -137,10 +137,12 @@ class DataValidationMessagesAndAttributesResolver
         }
 
         foreach ($items as $index => $item) {
-            $morphedClass = $this->dataMorphClassResolver->execute(
-                $collectedDataClass,
-                [$item],
-            );
+            $morphedClass = is_array($item)
+                ? $this->dataMorphClassResolver->execute(
+                    $collectedDataClass,
+                    [$item],
+                )
+                : null;
 
             if (! $morphedClass) {
                 $morphedClass = $dataProperty->type->dataClass;

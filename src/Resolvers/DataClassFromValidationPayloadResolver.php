@@ -30,6 +30,10 @@ class DataClassFromValidationPayloadResolver
             ? $fullPayload
             : Arr::get($fullPayload, $path->get()) ?? [];
 
+        if (! is_array($payload)) {
+            return $dataClass;
+        }
+
         $morphedClass = $this->dataMorphClassResolver->execute(
             $dataClass,
             [$payload],

@@ -4,6 +4,7 @@ namespace Spatie\LaravelData\Tests;
 
 use Closure;
 use Exception;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ use Spatie\LaravelData\Attributes\WithoutValidation;
 use Spatie\LaravelData\Contracts\PropertyMorphableData;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
+use Spatie\LaravelData\Exceptions\CannotCreateAbstractClass;
 use Spatie\LaravelData\Mappers\SnakeCaseMapper;
 use Spatie\LaravelData\Optional;
 use Spatie\LaravelData\Support\Creation\ValidationStrategy;
@@ -3380,5 +3382,156 @@ describe('property-morphable validation tests', function () {
                 'items.1.morphable.b_float' => ['The items.1.morphable.b float field is required.'],
                 'items.2.morphable.type' => ['The selected items.2.morphable.type is invalid for morph.'],
             ]);
+    });
+
+    it('fails validation instead of throwing a TypeError when a nested property-morphable value is not an array', function () {
+        class TestValidationNonArrayMorphableWrapperData extends Data
+        {
+            public function __construct(
+                public AbstractPropertyMorphableData $morphable,
+            ) {
+            }
+        }
+
+        class TestValidationNonArrayMorphableCollectionData extends Data
+        {
+            public function __construct(
+                /** @var AbstractPropertyMorphableData[] */
+                public array $items,
+            ) {
+            }
+        }
+
+        DataValidationAsserter::for(TestValidationNonArrayMorphableWrapperData::class)
+            ->assertErrors([
+                'morphable' => 'dog',
+            ], [
+                'morphable' => ['The morphable field must be an array.'],
+                'morphable.variant' => ['The morphable.variant field is required.'],
+            ])
+            ->assertErrors([
+                'morphable' => 5,
+            ], [
+                'morphable' => ['The morphable field must be an array.'],
+                'morphable.variant' => ['The morphable.variant field is required.'],
+            ]);
+
+        DataValidationAsserter::for(TestValidationNonArrayMorphableCollectionData::class)
+            ->assertErrors([
+                'items' => ['dog'],
+            ], [
+                'items.0' => ['The items.0 field must be an array.'],
+            ]);
+    });
+
+    it('throws a validation exception instead of CannotCreateAbstractClass when validateAndCreate fails to resolve morph', function () {
+        try {
+            AbstractPropertyMorphableData::validateAndCreate(['variant' => 'c']);
+        } catch (ValidationException $exception) {
+            expect($exception->errors())->toEqual([
+                'variant' => [
+                    'The selected variant is invalid.',
+                    'The selected variant is invalid for morph.',
+                ],
+            ]);
+        } finally {
+            expect(isset($exception))->toBeTrue();
+        }
+
+        unset($exception);
+
+        try {
+            AbstractPropertyMorphableData::validateAndCreate([]);
+        } catch (ValidationException $exception) {
+            expect($exception->errors())->toEqual([
+                'variant' => ['The variant field is required.'],
+            ]);
+        } finally {
+            expect(isset($exception))->toBeTrue();
+        }
+    });
+
+    it('throws a validation exception instead of CannotCreateAbstractClass when creating from a Request fails to resolve morph', function () {
+        try {
+            AbstractPropertyMorphableData::from(Request::create('/', 'POST', ['variant' => 'c']));
+        } catch (ValidationException $exception) {
+            expect($exception->errors())->toEqual([
+                'variant' => [
+                    'The selected variant is invalid.',
+                    'The selected variant is invalid for morph.',
+                ],
+            ]);
+        } finally {
+            expect(isset($exception))->toBeTrue();
+        }
+
+        unset($exception);
+
+        try {
+            AbstractPropertyMorphableData::from(Request::create('/', 'POST', []));
+        } catch (ValidationException $exception) {
+            expect($exception->errors())->toEqual([
+                'variant' => ['The variant field is required.'],
+            ]);
+        } finally {
+            expect(isset($exception))->toBeTrue();
+        }
+    });
+
+    it('throws an authorization exception when creating an unresolved morphable data from an unauthorized Request', function () {
+        abstract class TestUnauthorizedMorphableData extends Data implements PropertyMorphableData
+        {
+            public function __construct(
+                #[PropertyForMorph]
+                public PropertyMorphableEnum $variant,
+            ) {
+            }
+
+            public static function authorize(): bool
+            {
+                return false;
+            }
+
+            public static function morph(array $properties): ?string
+            {
+                return null;
+            }
+        }
+
+        expect(fn () => TestUnauthorizedMorphableData::from(
+            Request::create('/', 'POST', ['variant' => 'c'])
+        ))->toThrow(AuthorizationException::class);
+    });
+
+    it('still throws CannotCreateAbstractClass when validation is disabled or passes without resolving a morph class', function () {
+        abstract class TestEmptyRulesMorphableData extends Data implements PropertyMorphableData
+        {
+            public function __construct(
+                #[PropertyForMorph]
+                public PropertyMorphableEnum $variant,
+            ) {
+            }
+
+            public static function rules(): array
+            {
+                return ['variant' => []];
+            }
+
+            public static function morph(array $properties): ?string
+            {
+                return null;
+            }
+        }
+
+        expect(fn () => AbstractPropertyMorphableData::from(['variant' => 'c']))
+            ->toThrow(CannotCreateAbstractClass::class);
+
+        expect(fn () => AbstractPropertyMorphableData::factory()
+            ->withoutValidation()
+            ->from(Request::create('/', 'POST', ['variant' => 'c'])))
+            ->toThrow(CannotCreateAbstractClass::class);
+
+        expect(fn () => TestEmptyRulesMorphableData::validateAndCreate(['variant' => 'c']))
+            ->toThrow(CannotCreateAbstractClass::class);
     });
 });
