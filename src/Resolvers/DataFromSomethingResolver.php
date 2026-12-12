@@ -54,6 +54,15 @@ class DataFromSomethingResolver
                 $normalizedPayloads
             ));
 
+            if ($morphDataClass === null) {
+                $this->validateUnresolvedMorphableData(
+                    $creationContext,
+                    $pipeline,
+                    $payloads,
+                    $normalizedPayloads,
+                );
+            }
+
             $this->replaceDataClassWithMorphedVersion(
                 $morphDataClass,
                 $pipeline,
@@ -85,6 +94,28 @@ class DataFromSomethingResolver
         $pipeline = $this->dataConfig->getResolvedDataPipeline($morphDataClass);
         $creationContext->dataClass = $morphDataClass;
         $class = $morphDataClass;
+    }
+
+    /**
+     * @param array<array<string, mixed>|Normalized> $normalizedPayloads
+     */
+    protected function validateUnresolvedMorphableData(
+        CreationContext $creationContext,
+        ResolvedDataPipeline $pipeline,
+        array $payloads,
+        array $normalizedPayloads,
+    ): void {
+        $payloadCount = count($payloads);
+
+        if ($payloadCount === 0) {
+            $pipeline->runValidationPipesOnNormalizedValue([], [], $creationContext);
+
+            return;
+        }
+
+        for ($i = 0; $i < $payloadCount; $i++) {
+            $pipeline->runValidationPipesOnNormalizedValue($payloads[$i], $normalizedPayloads[$i], $creationContext);
+        }
     }
 
     protected function createFromCustomCreationMethod(

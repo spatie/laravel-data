@@ -2,12 +2,16 @@
 
 namespace Spatie\LaravelData\Support;
 
+use Illuminate\Http\Request;
+use Spatie\LaravelData\DataPipes\AuthorizedDataPipe;
 use Spatie\LaravelData\DataPipes\DataPipe;
+use Spatie\LaravelData\DataPipes\ValidatePropertiesDataPipe;
 use Spatie\LaravelData\Exceptions\CannotCreateData;
 use Spatie\LaravelData\Normalizers\Normalized\Normalized;
 use Spatie\LaravelData\Normalizers\Normalized\UnknownProperty;
 use Spatie\LaravelData\Normalizers\Normalizer;
 use Spatie\LaravelData\Support\Creation\CreationContext;
+use Spatie\LaravelData\Support\Creation\ValidationStrategy;
 
 class ResolvedDataPipeline
 {
@@ -69,6 +73,39 @@ class ResolvedDataPipeline
         }
 
         return $properties;
+    }
+
+    public function runValidationPipesOnNormalizedValue(
+        mixed $value,
+        array|Normalized $normalizedValue,
+        CreationContext $creationContext,
+    ): void {
+        $shouldValidate = $creationContext->validationStrategy === ValidationStrategy::Always
+            || ($creationContext->validationStrategy === ValidationStrategy::OnlyRequests && $value instanceof Request);
+
+        $lastRelevantPipeIndex = null;
+
+        foreach ($this->pipes as $index => $pipe) {
+            if ($value instanceof Request && $pipe instanceof AuthorizedDataPipe) {
+                $lastRelevantPipeIndex = $index;
+            }
+
+            if ($shouldValidate && $pipe instanceof ValidatePropertiesDataPipe) {
+                $lastRelevantPipeIndex = $index;
+            }
+        }
+
+        if ($lastRelevantPipeIndex === null) {
+            return;
+        }
+
+        $properties = ($this->dataClass->name)::prepareForPipeline(
+            $this->transformNormalizedToArray($normalizedValue, $creationContext)
+        );
+
+        for ($i = 0; $i <= $lastRelevantPipeIndex; $i++) {
+            $properties = $this->pipes[$i]->handle($value, $this->dataClass, $properties, $creationContext);
+        }
     }
 
     public function transformNormalizedToArray(

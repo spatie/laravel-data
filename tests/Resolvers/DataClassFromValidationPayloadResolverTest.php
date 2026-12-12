@@ -45,3 +45,18 @@ it('resolves the morphed data class from a nested path', function () {
 
     expect($dataClass->name)->toBe(PropertyMorphableDataA::class);
 });
+
+it('returns the abstract data class when nested payload is not an array', function (mixed $invalidNestedPayload) {
+    $dataClass = app(DataClassFromValidationPayloadResolver::class)->execute(
+        AbstractPropertyMorphableData::class,
+        ['nested' => $invalidNestedPayload],
+        ValidationPath::create('nested'),
+    );
+
+    expect($dataClass->name)->toBe(AbstractPropertyMorphableData::class);
+})->with([
+    'string' => ['dog'],
+    'int' => [5],
+    'bool' => [true],
+    'object' => [new stdClass()],
+]);
