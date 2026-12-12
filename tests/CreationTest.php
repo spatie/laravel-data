@@ -961,6 +961,33 @@ it('will allow a nested data object to cast properties however it wants', functi
         ->model->id->toEqual(10);
 });
 
+it('can create a data object from a payload with nested data followed by a model', function () {
+    $dataClass = new class () extends Data {
+        public int $id;
+
+        public ?string $string;
+
+        public SimpleData $nested;
+
+        #[DataCollectionOf(SimpleData::class)]
+        public array $collection;
+    };
+
+    $data = $dataClass::from(
+        ['nested' => 'Hello', 'collection' => ['World']],
+        new DummyModel(['id' => 10, 'string' => 'From model']),
+    );
+
+    expect($data->toArray())->toBe([
+        'id' => 10,
+        'string' => 'From model',
+        'nested' => ['string' => 'Hello'],
+        'collection' => [
+            ['string' => 'World'],
+        ],
+    ]);
+});
+
 it('will allow a nested collection object to cast properties however it wants', function () {
     $data = NestedModelCollectionData::from([
         'models' => [['id' => 10], ['id' => 20],],
