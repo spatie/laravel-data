@@ -11,6 +11,7 @@ use function Pest\Laravel\postJson;
 
 use Spatie\LaravelData\Attributes\WithoutValidation;
 use Spatie\LaravelData\Data;
+use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\Tests\Fakes\SimpleData;
 use Spatie\LaravelData\Tests\Fakes\SimpleDataWithExplicitValidationRuleAttributeData;
 
@@ -65,6 +66,29 @@ it('is possible to overwrite the status response code', function () {
     ])
         ->assertStatus(301)
         ->assertJson(['string' => 'Hello']);
+});
+
+it('can set the response status code', function () {
+    Route::post('/example-route', function () {
+        return SimpleData::from('Hello')->withResponseStatus(202);
+    });
+
+    postJson('/example-route')
+        ->assertStatus(202)
+        ->assertJson(['string' => 'Hello']);
+});
+
+it('can set the response status code of a data collection', function () {
+    Route::post('/example-route', function () {
+        return SimpleData::collect(['Hello', 'World'], DataCollection::class)->withResponseStatus(202);
+    });
+
+    postJson('/example-route')
+        ->assertStatus(202)
+        ->assertJson([
+            ['string' => 'Hello'],
+            ['string' => 'World'],
+        ]);
 });
 
 it('can fail validation', function () {

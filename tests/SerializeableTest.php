@@ -85,12 +85,13 @@ it('can serialize and unserialize a data collection', function () {
 });
 
 it('will keep context attached to data when serialized', function () {
-    $object = LazyData::from('Hello world')->include('name');
+    $object = LazyData::from('Hello world')->include('name')->withResponseStatus(202);
 
     $unserialized = unserialize(serialize($object));
 
     expect($unserialized)->toBeInstanceOf(LazyData::class);
     expect($unserialized->toArray())->toMatchArray(['name' => 'Hello world']);
+    expect($unserialized->getDataContext()->responseStatus)->toBe(202);
 });
 
 it('is possible to add partials with closures and serialize them', function () {

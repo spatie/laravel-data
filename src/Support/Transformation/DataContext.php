@@ -9,6 +9,8 @@ use Spatie\LaravelData\Support\Wrapping\Wrap;
 
 class DataContext
 {
+    public ?int $responseStatus = null;
+
     public function __construct(
         public ?PartialsCollection $includePartials,
         public ?PartialsCollection $excludePartials,
@@ -133,12 +135,13 @@ class DataContext
             'onlyPartials' => $this->onlyPartials?->toSerializedArray(),
             'exceptPartials' => $this->exceptPartials?->toSerializedArray(),
             'wrap' => $this->wrap?->toSerializedArray(),
+            'responseStatus' => $this->responseStatus,
         ];
     }
 
     public static function fromSerializedArray(array $content): DataContext
     {
-        return new self(
+        $context = new self(
             includePartials: $content['includePartials']
                 ? PartialsCollection::fromSerializedArray($content['includePartials'])
                 : null,
@@ -155,5 +158,9 @@ class DataContext
                 ? Wrap::fromSerializedArray($content['wrap'])
                 : null,
         );
+
+        $context->responseStatus = $content['responseStatus'] ?? null;
+
+        return $context;
     }
 }

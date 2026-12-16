@@ -49,7 +49,7 @@ Each interface (and corresponding trait) provides a piece of functionality:
 
 - **BaseData** provides the base functionality of the data package to create data objects
 - **BaseDataCollectable** provides the base functionality of the data package to create data collections
-- **ContextableData** provides the functionality to add context for includes and wraps to the data object/collectable
+- **ContextableData** provides the functionality to add context for includes, wraps and the response status code to the data object/collectable
 - **IncludeableData** provides the functionality to add includes, excludes, only and except to the data object/collectable
 - **TransformableData** provides the functionality to transform the data object/collectable
 - **ResponsableData** provides the functionality to return the data object/collectable as a response

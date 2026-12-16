@@ -24,6 +24,8 @@ it('can serialize and deserialize a data context', function () {
         wrap: new Wrap(type: WrapType::Defined, key: 'key'),
     );
 
+    $context->responseStatus = 202;
+
     $serializable = $context->toSerializedArray();
 
     $serialized = serialize($serializable);
@@ -38,7 +40,8 @@ it('can serialize and deserialize a data context', function () {
         ->excludePartials->toBeNull()
         ->onlyPartials->toBeNull()
         ->exceptPartials->toBeNull()
-        ->wrap->toEqual($context->wrap);
+        ->wrap->toEqual($context->wrap)
+        ->responseStatus->toBe(202);
 
     $partials = $deserialized->includePartials->toArray();
     $expectedPartials = $context->includePartials->toArray();
@@ -51,4 +54,14 @@ it('can serialize and deserialize a data context', function () {
     expect($partials[5])->toEqual($expectedPartials[5]);
 
     expect($partials[2]['condition']())->toEqual($expectedPartials[2]['condition']());
+});
+
+it('can unserialize a data context serialized before the response status existed', function () {
+    $serialized = 'O:53:"Spatie\\LaravelData\\Support\\Transformation\\DataContext":5:{s:15:"includePartials";N;s:15:"excludePartials";N;s:12:"onlyPartials";N;s:14:"exceptPartials";N;s:4:"wrap";N;}';
+
+    $context = unserialize($serialized);
+
+    expect($context)
+        ->toBeInstanceOf(DataContext::class)
+        ->responseStatus->toBeNull();
 });

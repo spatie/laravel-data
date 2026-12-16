@@ -182,6 +182,18 @@ SongData::empty(except: ['name']); // Will return the `artist` property
 
 When a resource is being returned from a controller, the status code of the response will automatically be set to `201 CREATED` when Laravel data detects that the request's method is `POST`.  In all other cases, `200 OK` will be returned.
 
+You can set the status code of the response on a specific data object:
+
+```php
+SongData::from(Song::first())->withResponseStatus(202);
+```
+
+This also works on data collections:
+
+```php
+SongData::collect(Song::all(), DataCollection::class)->withResponseStatus(202);
+```
+
 ## Resource classes
 
 To make it a bit more clear that a data object is a resource, you can use the `Resource` class instead of the `Data` class:
