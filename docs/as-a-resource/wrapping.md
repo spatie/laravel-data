@@ -221,5 +221,9 @@ SongData::from(Song::first())->withoutWrapping();
 By default, `toArray` and `toJson` will never wrap a data object or collection, but it is possible to get a wrapped array:
 
 ```php
-SongData::from(Song::first())->wrap('data')->transform(wrapExecutionType: WrapExecutionType::Enabled);
+use Spatie\LaravelData\Support\Transformation\TransformationContextFactory;
+
+SongData::from(Song::first())->wrap('data')->transform(
+    TransformationContextFactory::create()->withWrapping()
+);
 ```
