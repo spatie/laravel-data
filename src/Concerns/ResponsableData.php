@@ -63,7 +63,7 @@ trait ResponsableData
         );
     }
 
-    public function responseStatus(int $statusCode): static
+    public function withResponseStatus(int $statusCode): static
     {
         $this->getDataContext()->responseStatus = $statusCode;
 
