@@ -1,22 +1,46 @@
 <?php
 
-use Spatie\LaravelData\Contracts\BaseData;
-use Spatie\LaravelData\Contracts\BaseDataCollectable;
 use Spatie\LaravelData\DataCollection;
-use Spatie\LaravelData\Support\VarDumper\DataVarDumperCaster;
 use Spatie\LaravelData\Support\VarDumper\VarDumperManager;
 use Spatie\LaravelData\Tests\Fakes\SimpleData;
+use Spatie\LaravelData\Tests\Fakes\SimpleDto;
 use Symfony\Component\VarDumper\Cloner\AbstractCloner;
+use Symfony\Component\VarDumper\Cloner\VarCloner;
+use Symfony\Component\VarDumper\Dumper\CliDumper;
 
-it('registers distinct casters for data objects and data collectables', function () {
+beforeEach(function () {
+    $this->defaultCasters = AbstractCloner::$defaultCasters;
+
     (new VarDumperManager())->initialize();
+});
 
-    $data = SimpleData::from('Hello');
-    $collection = new DataCollection(SimpleData::class, [SimpleData::from('World')]);
+afterEach(function () {
+    AbstractCloner::$defaultCasters = $this->defaultCasters;
+});
 
-    $dataCaster = AbstractCloner::$defaultCasters[BaseData::class] ?? null;
-    $collectableCaster = AbstractCloner::$defaultCasters[BaseDataCollectable::class] ?? null;
+function dumpToString(mixed $value): string
+{
+    $dumper = new CliDumper();
+    $dumper->setColors(false);
 
-    expect($dataCaster)->toBe([DataVarDumperCaster::class, 'castDataObject'])
-        ->and($collectableCaster)->toBe([DataVarDumperCaster::class, 'castDataCollectable']);
+    return $dumper->dump((new VarCloner())->cloneVar($value), true);
+}
+
+it('dumps a data object as its properties', function () {
+    expect(dumpToString(SimpleData::from('Hello')))
+        ->toContain('+string: "Hello"')
+        ->not->toContain('items');
+});
+
+it('dumps a data collection with its items', function () {
+    $collection = new DataCollection(SimpleData::class, ['Hello']);
+
+    expect(dumpToString($collection))
+        ->toContain('+items: array:1')
+        ->toContain('+string: "Hello"');
+});
+
+it('can dump a dto', function () {
+    expect(dumpToString(new SimpleDto('Hello')))
+        ->toContain('+string: "Hello"');
 });
