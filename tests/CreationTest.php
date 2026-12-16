@@ -343,6 +343,27 @@ it('has support for readonly properties', function () {
         ->and($data->string)->toEqual('Hello world');
 });
 
+it('has support for readonly properties without constructor promotion', function () {
+    $dataClass = new class () extends Data {
+        public readonly string $string;
+
+        public readonly ?string $nullable;
+
+        public function __construct()
+        {
+            $this->nullable = null;
+        }
+    };
+
+    $data = $dataClass::from([
+        'string' => 'Hello world',
+        'nullable' => 'Hello world',
+    ]);
+
+    expect($data)
+        ->string->toEqual('Hello world')
+        ->nullable->toBeNull();
+});
 
 it('has support for intersection types', function () {
     $collection = collect(['a', 'b', 'c']);

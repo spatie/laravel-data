@@ -3,6 +3,7 @@
 namespace Spatie\LaravelData\Resolvers;
 
 use ArgumentCountError;
+use ReflectionProperty;
 use Spatie\LaravelData\Contracts\BaseData;
 use Spatie\LaravelData\Exceptions\CannotCreateData;
 use Spatie\LaravelData\Exceptions\CannotSetComputedValue;
@@ -35,7 +36,6 @@ class DataFromArrayResolver
         foreach ($dataClass->properties as $property) {
             if (
                 $property->isPromoted
-                || $property->isReadonly
                 || ! array_key_exists($property->name, $properties)
             ) {
                 continue;
@@ -70,10 +70,30 @@ class DataFromArrayResolver
                 continue; // Ignore the value being passed into the computed property and let it be recalculated
             }
 
+            if ($property->isReadonly) {
+                $this->initializeReadonlyProperty($data, $property, $properties[$property->name]);
+
+                continue;
+            }
+
             $data->{$property->name} = $properties[$property->name];
         }
 
         return $data;
+    }
+
+    protected function initializeReadonlyProperty(
+        BaseData $data,
+        DataProperty $property,
+        mixed $value,
+    ): void {
+        $reflectionProperty = new ReflectionProperty($property->className, $property->name);
+
+        if ($reflectionProperty->isInitialized($data)) {
+            return;
+        }
+
+        $reflectionProperty->setValue($data, $value);
     }
 
     protected function createData(
