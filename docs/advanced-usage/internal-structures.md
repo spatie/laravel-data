@@ -14,17 +14,19 @@ The DataClass represents the structure of a data object and has the following pr
 - `properties` all the `DataProperty`'s of the class (more on that later)
 - `methods` all the magical creation `DataMethod`s of the class (more on that later)
 - `constructorMethod` the constructor `DataMethod` of the class
-- `isReadOnly` is the class read only
+- `isReadonly` is the class read only
 - `isAbstract` is the class abstract
+- `propertyMorphable` is the class implementing `PropertyMorphableData`
 - `appendable` is the class implementing `AppendableData`
 - `includeable` is the class implementing `IncludeableData`
 - `responsable` is the class implementing `ResponsableData`
 - `transformable` is the class implementing `TransformableData`
-- `validatable` is the class implementing `ValidatableData`
+- `validateable` is the class implementing `ValidateableData`
 - `wrappable` is the class implementing `WrappableData`
-- `emptyData` the the class implementing `EmptyData`
+- `emptyData` is the class implementing `EmptyData`
+- `hasDynamicValidationRules` does the class have a `rules` method
 - `attributes` a collection of resolved attributes assigned to the class
-- `dataCollectablePropertyAnnotations` the property annotations of the class used to infer the data collection type
+- `dataIterablePropertyAnnotations` the property annotations of the class used to infer the data collection type
 - `allowedRequestIncludes` the allowed request includes of the class
 - `allowedRequestExcludes` the allowed request excludes of the class
 - `allowedRequestOnly` the allowed request only of the class
@@ -116,8 +118,11 @@ Represents a named PHP type with the following properties:
 - `acceptedTypes` an array of accepted types as string
 - `kind` the `DataTypeKind` of the type (more on that later)
 - `dataClass` the data object class of the property or the data object class of the collection it collects
-- `dataCollectableClass` the collectable type of the data objects
-- `isCastable` wetter the type is a `Castable`
+- `dataCollectableClass` the collectable type of the data objects (deprecated, use `iterableClass`)
+- `iterableClass` the iterable type, for example `array` or a collection class
+- `iterableItemType` the type of the items within the iterable
+- `iterableKeyType` the type of the keys within the iterable
+- `isCastable` whether the type is a `Castable`
 
 ## UnionType / IntersectionType
 
