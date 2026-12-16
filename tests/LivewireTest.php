@@ -2,12 +2,15 @@
 
 use Livewire\Livewire;
 use Livewire\LivewireServiceProvider;
+use Livewire\Mechanisms\HandleComponents\ComponentContext;
 
 use function Pest\Livewire\livewire;
 
 use Spatie\LaravelData\Concerns\WireableData;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Lazy;
+use Spatie\LaravelData\Optional;
+use Spatie\LaravelData\Support\Lazy\LivewireLostLazy;
 use Spatie\LaravelData\Support\Livewire\LivewireDataCollectionSynth;
 use Spatie\LaravelData\Support\Livewire\LivewireDataSynth;
 use Spatie\LaravelData\Tests\Fakes\Livewire\ComputedDataComponent;
@@ -108,5 +111,34 @@ describe('synth tests', function () {
             ->assertSet('collection.0.string', 'Hello World')
             ->assertSee('Hello World')
             ->call('save');
+    });
+
+    it('can hydrate a snapshot with missing properties', function () {
+        $dataClass = new class () extends Data {
+            public string $name;
+
+            public string $withDefault = 'default';
+
+            public ?string $nullable;
+
+            public string|Optional $optional;
+
+            public Lazy|string $lazy;
+        };
+
+        $synth = new LivewireDataSynth(Mockery::mock(ComponentContext::class), 'data');
+
+        $data = $synth->hydrate(
+            ['name' => 'Ruben'],
+            ['morph' => $dataClass::class, 'context' => encrypt($dataClass->getDataContext())],
+            fn ($name, $value) => $value,
+        );
+
+        expect($data)
+            ->name->toBe('Ruben')
+            ->withDefault->toBe('default')
+            ->nullable->toBeNull()
+            ->optional->toBeInstanceOf(Optional::class)
+            ->lazy->toBeInstanceOf(LivewireLostLazy::class);
     });
 });

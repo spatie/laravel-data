@@ -89,6 +89,10 @@ class LivewireDataSynth extends Synth
                 continue;
             }
 
+            if (array_key_exists($name, $value) === false) {
+                continue;
+            }
+
             $payload[$name] = $hydrateChild($name, $value[$name]);
         }
 
