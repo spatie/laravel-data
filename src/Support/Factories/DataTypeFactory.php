@@ -426,7 +426,7 @@ class DataTypeFactory
         $subTypes = [];
 
         foreach ($reflectionType->getTypes() as $reflectionSubType) {
-            if ($reflectionSubType::class === ReflectionUnionType::class || $reflectionSubType::class === ReflectionIntersectionType::class) {
+            if ($reflectionSubType instanceof ReflectionIntersectionType) {
                 $properties = $this->inferPropertiesForCombinationType(
                     $reflectionSubType,
                     $class,
@@ -452,7 +452,6 @@ class DataTypeFactory
                 continue;
             }
 
-            /** @var ReflectionNamedType $reflectionSubType */
             $name = $reflectionSubType->getName();
 
             if ($name === Optional::class) {
