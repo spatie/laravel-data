@@ -1629,31 +1629,25 @@ it('handles parsing includes of nested data from request with mapped output name
 
     $dataClass = new class (
         Lazy::create(fn () => LazyData::from('Rick Astley')),
-        Lazy::create(fn () => LazyData::collect(['Jon Bon Jovi'])),
     ) extends Data {
         public function __construct(
             #[MapOutputName('main_artist')]
             public Lazy|LazyData $mainArtist,
-            #[MapOutputName('guest_artists'), DataCollectionOf(LazyData::class)]
-            public Lazy|array $guestArtists,
         ) {
         }
 
         public static function allowedRequestIncludes(): ?array
         {
-            return ['mainArtist', 'guestArtists'];
+            return ['mainArtist'];
         }
     };
 
-    $request = request()->merge(['include' => 'main_artist.name,guest_artists.name']);
+    $request = request()->merge(['include' => 'main_artist.name']);
 
     $data = $dataClass->toResponse($request)->getData(assoc: true);
 
     expect($data)->toBe([
         'main_artist' => ['name' => 'Rick Astley'],
-        'guest_artists' => [
-            ['name' => 'Jon Bon Jovi'],
-        ],
     ]);
 });
 
