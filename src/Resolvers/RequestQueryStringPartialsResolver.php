@@ -108,7 +108,7 @@ class RequestQueryStringPartialsResolver
                     return [new FieldsPartialSegment([$field])];
                 }
 
-                return [$segment, ...$nextSegments];
+                return [new NestedPartialSegment($field), ...$nextSegments];
             }
 
             return null;
