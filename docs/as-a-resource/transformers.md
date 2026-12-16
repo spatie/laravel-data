@@ -7,7 +7,7 @@ Transformers allow you to transform complex types to simple types. This is usefu
 
 No complex transformations are required for the default types (string, bool, int, float, enum and array), but special types like `Carbon` or a Laravel Model will need extra attention.
 
-Transformers are simple classes that will convert a such complex types to something simple like a `string` or `int`. For example, we can transform a `Carbon` object to `16-05-1994`, `16-05-1994T00:00:00+00` or something completely different.
+Transformers are simple classes that will convert such complex types to something simple like a `string` or `int`. For example, we can transform a `Carbon` object to `16-05-1994`, `16-05-1994T00:00:00+00` or something completely different.
 
 There are two ways you can define transformers: locally and globally.
 
@@ -98,7 +98,7 @@ Producing the following result:
 It is possible to disable the transformation of values, which will make the `transform` method behave like the `all` method:
 
 ```php
-use Spatie\LaravelData\Support\Transformation\TransformationContext;
+use Spatie\LaravelData\Support\Transformation\TransformationContextFactory;
 
 ArtistData::from($artist)->transform(
     TransformationContextFactory::create()->withoutValueTransformation()
@@ -122,12 +122,10 @@ ArtistData::from($artist)->transform(
 );
 ```
 
-It is possible to enable [wrapping](/docs/laravel-data/v4/as-a-resource/wrapping-data) the data object:
+It is possible to enable [wrapping](/docs/laravel-data/v4/as-a-resource/wrapping) the data object:
 
 ```php
-use Spatie\LaravelData\Support\Wrapping\WrapExecutionType;
-
-ArtistData::from($artist)->transform(
+ArtistData::from($artist)->wrap('data')->transform(
     TransformationContextFactory::create()->withWrapping()
 );
 ```
@@ -172,7 +170,7 @@ Setting the transformation depth to `null` will disable the transformation depth
 'max_transformation_depth' => null,
 ```
 
-It is also possible if a `MaxTransformationDepthReached` exception should be thrown or an empty array should be returned:
+It is also possible to define whether a `MaxTransformationDepthReached` exception should be thrown or an empty array should be returned:
 
 ```php
 'throw_when_max_transformation_depth_reached' => true,
