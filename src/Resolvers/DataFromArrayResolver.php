@@ -71,9 +71,7 @@ class DataFromArrayResolver
             }
 
             if ($property->isReadonly) {
-                if (! isset($data->{$property->name})) {
-                    (new ReflectionProperty($property->className, $property->name))->setValue($data, $properties[$property->name]);
-                }
+                $this->initializeReadonlyProperty($data, $property, $properties[$property->name]);
 
                 continue;
             }
@@ -82,6 +80,20 @@ class DataFromArrayResolver
         }
 
         return $data;
+    }
+
+    protected function initializeReadonlyProperty(
+        BaseData $data,
+        DataProperty $property,
+        mixed $value,
+    ): void {
+        $reflectionProperty = new ReflectionProperty($property->className, $property->name);
+
+        if ($reflectionProperty->isInitialized($data)) {
+            return;
+        }
+
+        $reflectionProperty->setValue($data, $value);
     }
 
     protected function createData(
