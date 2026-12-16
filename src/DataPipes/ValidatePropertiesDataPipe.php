@@ -3,9 +3,11 @@
 namespace Spatie\LaravelData\DataPipes;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Spatie\LaravelData\Support\Creation\CreationContext;
 use Spatie\LaravelData\Support\Creation\ValidationStrategy;
 use Spatie\LaravelData\Support\DataClass;
+use Spatie\LaravelData\Support\DataProperty;
 
 class ValidatePropertiesDataPipe implements DataPipe
 {
@@ -15,10 +17,14 @@ class ValidatePropertiesDataPipe implements DataPipe
         array $properties,
         CreationContext $creationContext
     ): array {
-        if ($creationContext->validationStrategy === ValidationStrategy::Disabled
-            || $creationContext->validationStrategy === ValidationStrategy::AlreadyRan
-        ) {
+        if ($creationContext->validationStrategy === ValidationStrategy::Disabled) {
             return $properties;
+        }
+
+        if ($creationContext->validationStrategy === ValidationStrategy::AlreadyRan) {
+            return $creationContext->currentPath === []
+                ? $properties
+                : $this->removeUnmappedPropertyNames($class, $properties, $creationContext);
         }
 
         if ($creationContext->validationStrategy === ValidationStrategy::OnlyRequests && ! $payload instanceof Request) {
@@ -29,6 +35,39 @@ class ValidatePropertiesDataPipe implements DataPipe
 
         $creationContext->validationStrategy = ValidationStrategy::AlreadyRan;
 
-        return $properties;
+        return $this->removeUnmappedPropertyNames($class, $properties, $creationContext);
+    }
+
+    protected function removeUnmappedPropertyNames(
+        DataClass $class,
+        array $properties,
+        CreationContext $creationContext
+    ): array {
+        if ($creationContext->mapPropertyNames === false) {
+            return $properties;
+        }
+
+        $unmappedPropertyNames = $class->properties
+            ->filter(fn (DataProperty $property) => $property->inputMappedName !== null)
+            ->reject(fn (DataProperty $property) => $this->hasPath($properties, $property->inputMappedName))
+            ->map(fn (DataProperty $property) => $property->name)
+            ->all();
+
+        return array_diff_key($properties, array_flip($unmappedPropertyNames));
+    }
+
+    protected function hasPath(array $properties, string $path): bool
+    {
+        $value = $properties;
+
+        foreach (explode('.', $path) as $segment) {
+            if (! Arr::accessible($value) || ! Arr::exists($value, $segment)) {
+                return false;
+            }
+
+            $value = $value[$segment];
+        }
+
+        return true;
     }
 }

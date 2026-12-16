@@ -4,12 +4,14 @@ namespace Spatie\LaravelData\Tests;
 
 use Attribute;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\mock;
 
 use Spatie\LaravelData\Attributes\Concerns\ResolvesPropertyForInjectedValue;
 use Spatie\LaravelData\Attributes\InjectsPropertyValue;
 use Spatie\LaravelData\Attributes\MapInputName;
+use Spatie\LaravelData\Attributes\Validation\Max;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Support\Creation\CreationContext;
 use Spatie\LaravelData\Support\DataProperty;
@@ -184,6 +186,23 @@ it('replaces properties when injected parameter properties exist', function () {
     expect($data->name)->toEqual('Rick');
     expect($data->slug)->toEqual('Astley');
     expect($data->userId)->toEqual(2);
+});
+
+it('validates and keeps injected values for dotted mapped input names', function () {
+    $dataClass = new class () extends Data {
+        #[TestFromInjectingParameter('song_id')]
+        #[MapInputName('song.id')]
+        #[Max(10)]
+        public ?int $id = null;
+    };
+
+    TestFromInjectingParameter::$payload = ['song_id' => 5];
+
+    expect($dataClass::validateAndCreate([])->id)->toBe(5);
+
+    TestFromInjectingParameter::$payload = ['song_id' => 50];
+
+    expect(fn () => $dataClass::validateAndCreate([]))->toThrow(ValidationException::class);
 });
 
 it('skips replacing properties when route parameter properties exist and replacing is disabled', function () {
