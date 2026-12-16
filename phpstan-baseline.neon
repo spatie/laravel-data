@@ -301,12 +301,6 @@ parameters:
 			path: src/Support/Transformation/TransformationContextFactory.php
 
 		-
-			message: '#^Call to method Illuminate\\Support\\Collection\<\(int\|string\),string\|null\>\:\:isEmpty\(\) will always evaluate to false\.$#'
-			identifier: method.impossibleType
-			count: 1
-			path: src/Support/Validation/RuleDenormalizer.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between Spatie\\LaravelData\\Support\\Wrapping\\WrapType\:\:UseGlobal and Spatie\\LaravelData\\Support\\Wrapping\\WrapType\:\:UseGlobal will always evaluate to true\.$#'
 			identifier: identical.alwaysTrue
 			count: 2

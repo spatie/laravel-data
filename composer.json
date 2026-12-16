@@ -37,6 +37,7 @@
         "pestphp/pest-plugin-livewire" : "^5.0",
         "phpbench/phpbench" : "^1.2",
         "phpstan/extension-installer" : "^1.1",
+        "phpstan/phpstan" : "^2.4",
         "spatie/invade" : "^1.0",
         "spatie/laravel-typescript-transformer" : "^2.5",
         "spatie/pest-plugin-snapshots" : "^2.4",
