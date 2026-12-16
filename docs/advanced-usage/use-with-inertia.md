@@ -11,7 +11,7 @@ Laravel Data works excellent with [Inertia](https://inertiajs.com).
 You can pass a complete data object to an Inertia response:
 
 ```php
-return Inertia::render('Song', SongsData::from($song));
+return Inertia::render('Song', SongData::from($song));
 ```
 
 ## Lazy properties
