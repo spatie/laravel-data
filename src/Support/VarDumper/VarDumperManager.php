@@ -9,7 +9,6 @@ class VarDumperManager
 {
     public function initialize(): void
     {
-        AbstractCloner::$defaultCasters[TransformableData::class] = [DataVarDumperCaster::class, 'castDataObject'];
-        AbstractCloner::$defaultCasters[TransformableData::class] = [DataVarDumperCaster::class, 'castDataCollectable'];
+        AbstractCloner::$defaultCasters[TransformableData::class] = [DataVarDumperCaster::class, 'cast'];
     }
 }
