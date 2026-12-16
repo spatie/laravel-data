@@ -401,9 +401,69 @@ it('will not use original property names for mapped properties during validated 
         public int $size = 10;
     };
 
-    expect($dataClass::from(['size' => 300])->size)->toBe(300);
     expect($dataClass::validateAndCreate(['size' => 300])->size)->toBe(10);
+    expect($dataClass::from(Request::create('/', 'POST', ['size' => 300]))->size)->toBe(10);
     expect($dataClass::validateAndCreate(['page' => ['size' => 100]])->size)->toBe(100);
+    expect($dataClass::validateAndCreate(['page' => collect(['size' => 100])])->size)->toBe(100);
+    expect(fn () => $dataClass::validateAndCreate(['page' => ['size' => 300]]))
+        ->toThrow(ValidationException::class);
+});
+
+it('will not use original property names for mapped properties in nested data during validated creation', function () {
+    class TestValidationDataWithOptionalMappedProperty extends Data
+    {
+        #[MapInputName('mapped'), In(['valid'])]
+        public ?string $string = null;
+    }
+
+    $dataClass = new class () extends Data {
+        public ?TestValidationDataWithOptionalMappedProperty $nested = null;
+
+        #[DataCollectionOf(TestValidationDataWithOptionalMappedProperty::class)]
+        public array $collection = [];
+    };
+
+    $data = $dataClass::validateAndCreate([
+        'nested' => ['string' => 'invalid'],
+        'collection' => [['string' => 'invalid'], ['mapped' => 'valid']],
+    ]);
+
+    expect($data->nested->string)->toBeNull();
+    expect($data->collection[0]->string)->toBeNull();
+    expect($data->collection[1]->string)->toBe('valid');
+});
+
+it('will not use a literal key equal to a dotted mapped input name during validated creation', function () {
+    $dataClass = new class () extends Data {
+        #[MapInputName('meta.flag'), In(['on', 'off'])]
+        public ?string $flag = null;
+    };
+
+    expect($dataClass::validateAndCreate(['meta.flag' => 'evil'])->flag)->toBeNull();
+});
+
+it('will keep property names used as mapped input names by other properties during validated creation', function () {
+    $dataClass = new class () extends Data {
+        #[MapInputName('p')]
+        public ?array $page = null;
+
+        #[Between(1, 200)]
+        #[MapInputName('page.size')]
+        public int $size = 10;
+
+        #[MapInputName('display_name')]
+        public ?string $name = null;
+
+        #[MapInputName('name')]
+        public ?string $username = null;
+    };
+
+    $data = $dataClass::validateAndCreate(['page' => ['size' => 100], 'name' => 'Ruben']);
+
+    expect($data->page)->toBeNull();
+    expect($data->size)->toBe(100);
+    expect($data->name)->toBeNull();
+    expect($data->username)->toBe('Ruben');
     expect(fn () => $dataClass::validateAndCreate(['page' => ['size' => 300]]))
         ->toThrow(ValidationException::class);
 });

@@ -2,6 +2,7 @@
 
 namespace Spatie\LaravelData\DataPipes;
 
+use Illuminate\Support\Arr;
 use Spatie\LaravelData\Attributes\InjectsPropertyValue;
 use Spatie\LaravelData\Support\Creation\CreationContext;
 use Spatie\LaravelData\Support\DataClass;
@@ -32,11 +33,11 @@ class InjectPropertyValuesPipe implements DataPipe
                 continue;
             }
 
-            $properties[$name] = $value;
+            Arr::set($properties, $name, $value);
 
             // keep the original property name
             if ($name !== $dataProperty->name) {
-                $properties[$dataProperty->name] = $properties[$name];
+                $properties[$dataProperty->name] = $value;
             }
         }
 
