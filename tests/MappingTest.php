@@ -364,3 +364,17 @@ it('has a mappers built in', function () {
         ->uppercase->toBe('UPPERCASE')
         ->provided->toBe('provided');
 });
+
+it('prefers a class level map name attribute over the configured defaults', function () {
+    config()->set('data.name_mapping_strategy.input', SnakeCaseMapper::class);
+    config()->set('data.name_mapping_strategy.output', SnakeCaseMapper::class);
+
+    $dataClass = new #[MapName(CamelCaseMapper::class)] class () extends Data {
+        public string $some_property;
+    };
+
+    $data = $dataClass::from(['someProperty' => 'value']);
+
+    expect($data->some_property)->toBe('value');
+    expect($data->toArray())->toBe(['someProperty' => 'value']);
+});

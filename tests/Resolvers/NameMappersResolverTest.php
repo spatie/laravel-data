@@ -16,6 +16,11 @@ function getAttributes(object $class): DataAttributesCollection
     return DataAttributesCollectionFactory::buildFromReflectionProperty((new ReflectionProperty($class, 'property')));
 }
 
+function getClassAttributes(object $class): DataAttributesCollection
+{
+    return DataAttributesCollectionFactory::buildFromReflectionClass(new ReflectionClass($class));
+}
+
 beforeEach(function () {
     $this->resolver = new NameMappersResolver();
 });
@@ -147,15 +152,39 @@ it('output name mappers only work when no mappers are specified', function () {
     ]);
 });
 
-it('can ignore certain mapper types', function () {
-    $attributes = getAttributes(new class () {
-        #[MapInputName('input'), MapOutputName(CamelCaseMapper::class)]
+it('uses a class mapper when the property has no mapper', function () {
+    $class = new #[MapName(CamelCaseMapper::class)] class () {
         public $property;
-    });
+    };
 
-    expect(NameMappersResolver::create([ProvidedNameMapper::class])
-        ->execute($attributes))->toMatchArray([
-        'inputNameMapper' => null,
+    expect($this->resolver->execute(getAttributes($class), getClassAttributes($class)))->toMatchArray([
+        'inputNameMapper' => new CamelCaseMapper(),
+        'outputNameMapper' => new CamelCaseMapper(),
+    ]);
+});
+
+it('prefers a property mapper over a class mapper', function () {
+    $class = new #[MapName(CamelCaseMapper::class)] class () {
+        #[MapInputName(StudlyCaseMapper::class)]
+        public $property;
+    };
+
+    expect($this->resolver->execute(getAttributes($class), getClassAttributes($class)))->toMatchArray([
+        'inputNameMapper' => new StudlyCaseMapper(),
+        'outputNameMapper' => new CamelCaseMapper(),
+    ]);
+});
+
+it('prefers a class mapper over the default mappers', function () {
+    config()->set('data.name_mapping_strategy.input', SnakeCaseMapper::class);
+    config()->set('data.name_mapping_strategy.output', SnakeCaseMapper::class);
+
+    $class = new #[MapOutputName(CamelCaseMapper::class)] class () {
+        public $property;
+    };
+
+    expect($this->resolver->execute(getAttributes($class), getClassAttributes($class)))->toMatchArray([
+        'inputNameMapper' => new SnakeCaseMapper(),
         'outputNameMapper' => new CamelCaseMapper(),
     ]);
 });

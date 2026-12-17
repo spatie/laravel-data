@@ -60,6 +60,8 @@ It is possible to set a default name mapping strategy for all data objects in th
 ],
 ```
 
+A mapping attribute on a property takes precedence over a mapping attribute on the class, and both take precedence over this default.
+
 
 ## Mapping Nested Properties
 

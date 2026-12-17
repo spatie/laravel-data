@@ -81,4 +81,6 @@ And a transformed version of the data object will look like this:
 ]
 ```
 
+A mapping attribute on a property takes precedence over a mapping attribute on the class, and both take precedence over the default from the config file.
+
 The package has a set of default mappers available, you can find them [here](/docs/laravel-data/v4/advanced-usage/available-property-mappers).

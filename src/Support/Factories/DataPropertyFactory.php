@@ -12,16 +12,17 @@ use Spatie\LaravelData\Attributes\PropertyForMorph;
 use Spatie\LaravelData\Attributes\WithCastAndTransformer;
 use Spatie\LaravelData\Attributes\WithoutValidation;
 use Spatie\LaravelData\Attributes\WithTransformer;
-use Spatie\LaravelData\Mappers\NameMapper;
 use Spatie\LaravelData\Optional;
 use Spatie\LaravelData\Resolvers\NameMappersResolver;
 use Spatie\LaravelData\Support\Annotations\DataIterableAnnotation;
+use Spatie\LaravelData\Support\DataAttributesCollection;
 use Spatie\LaravelData\Support\DataProperty;
 
 class DataPropertyFactory
 {
     public function __construct(
         protected DataTypeFactory $typeFactory,
+        protected NameMappersResolver $nameMappersResolver,
     ) {
     }
 
@@ -30,8 +31,7 @@ class DataPropertyFactory
         ReflectionClass $reflectionClass,
         bool $hasDefaultValue = false,
         mixed $defaultValue = null,
-        ?NameMapper $classInputNameMapper = null,
-        ?NameMapper $classOutputNameMapper = null,
+        ?DataAttributesCollection $classAttributes = null,
         ?DataIterableAnnotation $classDefinedDataIterableAnnotation = null,
         ?AutoLazy $classAutoLazy = null,
     ): DataProperty {
@@ -45,19 +45,7 @@ class DataPropertyFactory
             $classDefinedDataIterableAnnotation
         );
 
-        $mappers = NameMappersResolver::create()->execute($attributes);
-
-        $inputMappedName = match (true) {
-            $mappers['inputNameMapper'] !== null => $mappers['inputNameMapper']->map($reflectionProperty->name),
-            $classInputNameMapper !== null => $classInputNameMapper->map($reflectionProperty->name),
-            default => null,
-        };
-
-        $outputMappedName = match (true) {
-            $mappers['outputNameMapper'] !== null => $mappers['outputNameMapper']->map($reflectionProperty->name),
-            $classOutputNameMapper !== null => $classOutputNameMapper->map($reflectionProperty->name),
-            default => null,
-        };
+        $mappers = $this->nameMappersResolver->execute($attributes, $classAttributes);
 
         if (! $reflectionProperty->isPromoted()) {
             $hasDefaultValue = $reflectionProperty->hasDefaultValue();
@@ -96,8 +84,8 @@ class DataPropertyFactory
             defaultValue: $defaultValue,
             cast: $attributes->first(GetsCast::class)?->get(),
             transformer: ($attributes->first(WithTransformer::class) ?? $attributes->first(WithCastAndTransformer::class))?->get(),
-            inputMappedName: $inputMappedName,
-            outputMappedName: $outputMappedName,
+            inputMappedName: $mappers['inputNameMapper']?->map($reflectionProperty->name),
+            outputMappedName: $mappers['outputNameMapper']?->map($reflectionProperty->name),
             attributes: $attributes,
         );
     }

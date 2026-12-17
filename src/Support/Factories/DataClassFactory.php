@@ -18,9 +18,8 @@ use Spatie\LaravelData\Contracts\ValidateableData;
 use Spatie\LaravelData\Contracts\WrappableData;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Enums\DataTypeKind;
-use Spatie\LaravelData\Mappers\ProvidedNameMapper;
-use Spatie\LaravelData\Resolvers\NameMappersResolver;
 use Spatie\LaravelData\Support\Annotations\DataIterableAnnotationReader;
+use Spatie\LaravelData\Support\DataAttributesCollection;
 use Spatie\LaravelData\Support\DataClass;
 use Spatie\LaravelData\Support\DataProperty;
 use Spatie\LaravelData\Support\LazyDataStructureProperty;
@@ -59,7 +58,7 @@ class DataClassFactory
         $properties = $this->resolveProperties(
             $reflectionClass,
             $constructorReflectionMethod,
-            NameMappersResolver::create(ignoredMappers: [ProvidedNameMapper::class])->execute($attributes),
+            $attributes,
             $dataIterablePropertyAnnotations,
             $autoLazy
         );
@@ -123,7 +122,7 @@ class DataClassFactory
     protected function resolveProperties(
         ReflectionClass $reflectionClass,
         ?ReflectionMethod $constructorReflectionMethod,
-        array $mappers,
+        DataAttributesCollection $classAttributes,
         array $dataIterablePropertyAnnotations,
         ?AutoLazy $autoLazy
     ): Collection {
@@ -138,8 +137,7 @@ class DataClassFactory
                     $reflectionClass,
                     array_key_exists($property->getName(), $defaultValues),
                     $defaultValues[$property->getName()] ?? null,
-                    $mappers['inputNameMapper'],
-                    $mappers['outputNameMapper'],
+                    $classAttributes,
                     $dataIterablePropertyAnnotations[$property->getName()] ?? null,
                     classAutoLazy: $autoLazy
                 ),
