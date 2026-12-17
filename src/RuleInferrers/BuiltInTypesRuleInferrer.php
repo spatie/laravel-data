@@ -31,11 +31,11 @@ class BuiltInTypesRuleInferrer implements RuleInferrer
             $rules->add(new BooleanType());
         }
 
-        if ($property->type->type->acceptsType('float')) {
+        if ($property->type->type->acceptsType('float') && ! $rules->hasType(Numeric::class)) {
             $rules->add(new Numeric());
         }
 
-        if ($property->type->type->acceptsType('array')) {
+        if ($property->type->type->acceptsType('array') && ! $rules->hasType(ArrayType::class)) {
             $rules->add(new ArrayType());
         }
 

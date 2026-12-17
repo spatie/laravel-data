@@ -2,8 +2,6 @@
 
 namespace Spatie\LaravelData\Support\Validation;
 
-use Spatie\LaravelData\Attributes\Validation\Required;
-
 class PropertyRules
 {
     /**
@@ -21,8 +19,6 @@ class PropertyRules
 
     public function add(ValidationRule ...$rules): static
     {
-        $this->removeDuplicateRules(...$rules);
-
         array_push($this->rules, ...$rules);
 
         return $this;
@@ -30,8 +26,6 @@ class PropertyRules
 
     public function prepend(ValidationRule ...$rules): static
     {
-        $this->removeDuplicateRules(...$rules);
-
         array_unshift($this->rules, ...$rules);
 
         return $this;
@@ -41,12 +35,6 @@ class PropertyRules
     {
         foreach ($this->rules as $i => $rule) {
             foreach ($classes as $class) {
-                if ($class instanceof RequiringRule && $rule instanceof RequiringRule) {
-                    unset($this->rules[$i]);
-
-                    continue 2;
-                }
-
                 if ($rule instanceof $class) {
                     unset($this->rules[$i]);
 
@@ -60,29 +48,12 @@ class PropertyRules
         return $this;
     }
 
-    protected function removeDuplicateRules(ValidationRule ...$rules): static
+    public function remove(ValidationRule ...$rules): static
     {
-        foreach ($this->rules as $i => $rule) {
-            foreach ($rules as $newRule) {
-                if ($newRule instanceof RequiringRule && ! $newRule instanceof Required) {
-                    if ($rule instanceof Required) {
-                        unset($this->rules[$i]);
-
-                        continue 2;
-                    }
-
-                    continue;
-                }
-
-                if ($rule instanceof $newRule) {
-                    unset($this->rules[$i]);
-
-                    continue 2;
-                }
-            }
-        }
-
-        $this->rules = array_values($this->rules);
+        $this->rules = array_values(array_filter(
+            $this->rules,
+            fn (ValidationRule $rule) => ! in_array($rule, $rules, true),
+        ));
 
         return $this;
     }

@@ -3,10 +3,7 @@
 use Spatie\LaravelData\Attributes\Validation\Min;
 use Spatie\LaravelData\Attributes\Validation\Prohibited;
 use Spatie\LaravelData\Attributes\Validation\Required;
-use Spatie\LaravelData\Attributes\Validation\RequiredUnless;
-use Spatie\LaravelData\Attributes\Validation\RequiredWith;
 use Spatie\LaravelData\Support\Validation\PropertyRules;
-use Spatie\LaravelData\Support\Validation\RequiringRule;
 
 it('can add rules', function () {
     $collection = PropertyRules::create()
@@ -18,12 +15,12 @@ it('can add rules', function () {
     ]);
 });
 
-it('will remove the rule if a new version is added', function () {
+it('will keep rules of the same type with different parameters', function () {
     $collection = PropertyRules::create()
         ->add(new Min(10))
         ->add(new Min(314));
 
-    expect($collection->all())->toEqual([new Min(314)]);
+    expect($collection->all())->toEqual([new Min(10), new Min(314)]);
 });
 
 it('can remove rules by type', function () {
@@ -52,34 +49,13 @@ it('can remove rules by class', function () {
     expect($collection->all())->toEqual([]);
 });
 
-it('can add multiple conditional requiring rules', function () {
+it('can remove specific rule instances', function () {
+    $min = new Min(10);
+
     $collection = PropertyRules::create()
-        ->add(new RequiredUnless('requires_a', false))
-        ->add(new RequiredWith('b'))
-        ->add(new RequiredWith('c'));
+        ->add($min, new Min(10))
+        ->remove($min);
 
-    expect($collection->all())->toEqual([
-        new RequiredUnless('requires_a', false),
-        new RequiredWith('b'),
-        new RequiredWith('c'),
-    ]);
-});
-
-it('will only keep one plain required rule', function () {
-    $collection = PropertyRules::create()
-        ->add(new Required())
-        ->add(new Required());
-
-    expect($collection->all())->toEqual([
-        new Required(),
-    ]);
-});
-
-it('can remove all requiring rules by interface', function () {
-    $collection = PropertyRules::create()
-        ->add(new RequiredUnless('requires_a', false))
-        ->add(new RequiredWith('b'))
-        ->removeType(RequiringRule::class);
-
-    expect($collection->all())->toEqual([]);
+    expect($collection->all())->toEqual([new Min(10)])
+        ->and($collection->all()[0])->not->toBe($min);
 });
