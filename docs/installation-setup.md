@@ -3,7 +3,7 @@ title: Installation & setup
 weight: 4
 ---
 
-This version requires PHP 8.4.1 or higher and Laravel 13.
+This version requires PHP 8.1 or higher and Laravel 10, 11, 12 or 13.
 
 You can install the package via composer:
 
