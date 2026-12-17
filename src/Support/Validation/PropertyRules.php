@@ -19,8 +19,6 @@ class PropertyRules
 
     public function add(ValidationRule ...$rules): static
     {
-        $this->removeType(...$rules);
-
         array_push($this->rules, ...$rules);
 
         return $this;
@@ -28,8 +26,6 @@ class PropertyRules
 
     public function prepend(ValidationRule ...$rules): static
     {
-        $this->removeType(...$rules);
-
         array_unshift($this->rules, ...$rules);
 
         return $this;
@@ -39,12 +35,6 @@ class PropertyRules
     {
         foreach ($this->rules as $i => $rule) {
             foreach ($classes as $class) {
-                if ($class instanceof RequiringRule && $rule instanceof RequiringRule) {
-                    unset($this->rules[$i]);
-
-                    continue 2;
-                }
-
                 if ($rule instanceof $class) {
                     unset($this->rules[$i]);
 
@@ -54,6 +44,16 @@ class PropertyRules
         }
 
         $this->rules = array_values($this->rules);
+
+        return $this;
+    }
+
+    public function remove(ValidationRule ...$rules): static
+    {
+        $this->rules = array_values(array_filter(
+            $this->rules,
+            fn (ValidationRule $rule) => ! in_array($rule, $rules, true),
+        ));
 
         return $this;
     }

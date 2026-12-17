@@ -15,12 +15,12 @@ it('can add rules', function () {
     ]);
 });
 
-it('will remove the rule if a new version is added', function () {
+it('will keep rules of the same type with different parameters', function () {
     $collection = PropertyRules::create()
         ->add(new Min(10))
         ->add(new Min(314));
 
-    expect($collection->all())->toEqual([new Min(314)]);
+    expect($collection->all())->toEqual([new Min(10), new Min(314)]);
 });
 
 it('can remove rules by type', function () {
@@ -47,4 +47,15 @@ it('can remove rules by class', function () {
         ->removeType(Min::class);
 
     expect($collection->all())->toEqual([]);
+});
+
+it('can remove specific rule instances', function () {
+    $min = new Min(10);
+
+    $collection = PropertyRules::create()
+        ->add($min, new Min(10))
+        ->remove($min);
+
+    expect($collection->all())->toEqual([new Min(10)])
+        ->and($collection->all()[0])->not->toBe($min);
 });

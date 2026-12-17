@@ -3,6 +3,7 @@
 namespace Spatie\LaravelData\RuleInferrers;
 
 use Spatie\LaravelData\Attributes\Validation\Present;
+use Spatie\LaravelData\Attributes\Validation\Required;
 use Spatie\LaravelData\Attributes\Validation\Sometimes;
 use Spatie\LaravelData\Support\DataProperty;
 use Spatie\LaravelData\Support\Validation\PropertyRules;
@@ -22,6 +23,8 @@ class AttributesRuleInferrer implements RuleInferrer
         PropertyRules $rules,
         ValidationContext $context,
     ): PropertyRules {
+        $inferredRules = $rules->all();
+
         foreach ($property->attributes->all(ValidationRule::class) as $rule) {
             if ($rule instanceof Present && $rules->hasType(RequiringRule::class)) {
                 $rules->removeType(RequiringRule::class);
@@ -31,11 +34,25 @@ class AttributesRuleInferrer implements RuleInferrer
                 $rules->removeType(Sometimes::class);
             }
 
-            $rules->add(
-                ...$this->rulesDenormalizer->execute($rule)
-            );
+            foreach ($this->rulesDenormalizer->execute($rule) as $attributeRule) {
+                $rules->remove(...array_filter(
+                    $inferredRules,
+                    fn (ValidationRule $inferredRule) => $this->replaces($attributeRule, $inferredRule),
+                ));
+
+                $rules->add($attributeRule);
+            }
         }
 
         return $rules;
+    }
+
+    protected function replaces(ValidationRule $attributeRule, ValidationRule $inferredRule): bool
+    {
+        if ($attributeRule instanceof RequiringRule && $inferredRule instanceof Required) {
+            return true;
+        }
+
+        return $inferredRule instanceof $attributeRule;
     }
 }

@@ -30,14 +30,16 @@ You can add new rules to it:
 $rules->add(new Min(42));
 ```
 
-When adding a rule of the same kind, a previous version of the rule will be removed:
+Rules are added as they are. Adding a rule of the same kind keeps both rules, just like Laravel would apply both:
 
 ```php
 $rules->add(new Min(42));
-$rules->add(new Min(314)); 
+$rules->add(new Min(314));
 
-$rules->all(); // [new Min(314)]
+$rules->all(); // [new Min(42), new Min(314)]
 ```
+
+To replace a rule, remove it first with `removeType()`.
 
 Adding a string rule can be done as such:
 
@@ -55,6 +57,12 @@ Or remove certain types of rules:
 
 ```php
 $rules->removeType(Min::class);
+```
+
+Or remove specific rule instances:
+
+```php
+$rules->remove($minRule);
 ```
 
 In the end, a rule inferrer should always return a `RulesCollection`.

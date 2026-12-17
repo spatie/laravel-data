@@ -9,7 +9,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rule as LaravelRule;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Rules\Exists as LaravelExists;
 use Illuminate\Validation\Rules\In as LaravelIn;
@@ -42,6 +42,7 @@ use Spatie\LaravelData\Attributes\Validation\RequiredIf;
 use Spatie\LaravelData\Attributes\Validation\RequiredUnless;
 use Spatie\LaravelData\Attributes\Validation\RequiredWith;
 use Spatie\LaravelData\Attributes\Validation\RequiredWithout;
+use Spatie\LaravelData\Attributes\Validation\Rule;
 use Spatie\LaravelData\Attributes\Validation\StringType;
 use Spatie\LaravelData\Attributes\Validation\Unique;
 use Spatie\LaravelData\Attributes\WithoutValidation;
@@ -283,7 +284,7 @@ it('will never add extra require rules when not required', function () {
     ]);
 
     DataValidationAsserter::for(new class () extends Data {
-        #[\Spatie\LaravelData\Attributes\Validation\Rule('required_with:other')]
+        #[Rule('required_with:other')]
         public string $property;
     })->assertRules([
         'property' => ['string', 'required_with:other'],
@@ -299,11 +300,34 @@ it('is possible to have multiple required rules', function () {
 
         public bool $is_required;
     })->assertRules([
-        'property' => ['string', 'required_unless:is_required', 'required_with:make_required'],
+        'property' => ['string', 'required_unless:is_required,false', 'required_with:make_required'],
         'make_required' => ['required', 'string'],
         'is_required' => ['required', 'boolean'],
     ]);
-})->skip('Add a new ruleinferrer to rule them all and make these cases better');
+
+    DataValidationAsserter::for(new class () extends Data {
+        #[RequiredWith('a'), Rule('required_with:b')]
+        public string $property;
+    })->assertRules([
+        'property' => ['string', 'required_with:a', 'required_with:b'],
+    ]);
+
+    DataValidationAsserter::for(new class () extends Data {
+        #[Rule('required', 'required_with:b')]
+        public string $property;
+    })->assertRules([
+        'property' => ['string', 'required', 'required_with:b'],
+    ]);
+});
+
+it('will replace inferred rules with attribute rules of the same type', function () {
+    DataValidationAsserter::for(new class () extends Data {
+        #[Rule('string|max:10')]
+        public string $property;
+    })->assertRules([
+        'property' => ['required', 'string', 'max:10'],
+    ]);
+});
 
 it('will take care of mapping', function () {
     DataValidationAsserter::for(new class () extends Data {
@@ -1935,7 +1959,7 @@ it('can reference the current logged in user as values within rules', function (
         'property' => [
             'required',
             'numeric',
-            Rule::unique('users')->ignore($user),
+            LaravelRule::unique('users')->ignore($user),
         ],
     ]);
 });
