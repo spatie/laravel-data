@@ -215,11 +215,11 @@ class DataCollectableFromSomethingResolver
 
             $creationContext->next($dataClass, $index);
 
-            $data = $creationContext->from($data);
-
-            $creationContext->previous();
-
-            return $data;
+            try {
+                return $creationContext->from($data);
+            } finally {
+                $creationContext->previous();
+            }
         };
     }
 }

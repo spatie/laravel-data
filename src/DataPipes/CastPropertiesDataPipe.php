@@ -109,19 +109,13 @@ class CastPropertiesDataPipe implements DataPipe
             $property->type->kind->isDataObject()
             || $property->type->kind->isDataCollectable()
         ) {
-            try {
-                $context = $creationContext->next($property->type->dataClass, $property->name);
+            $context = $creationContext->next($property->type->dataClass, $property->name);
 
-                $data = $property->type->kind->isDataObject()
+            try {
+                return $property->type->kind->isDataObject()
                     ? $context->from($value)
                     : $context->collect($value, $property->type->iterableClass);
-
-                $creationContext->previous();
-
-                return $data;
             } catch (CannotCreateData $exception) {
-                $creationContext->previous();
-
                 if ($property->type->type instanceof CombinationType) {
                     // Try another type in the union (which will need to be a simple type like string, int)
                     // In the future we should deterministically choose the correct type to cast to
@@ -129,6 +123,8 @@ class CastPropertiesDataPipe implements DataPipe
                 }
 
                 throw $exception;
+            } finally {
+                $creationContext->previous();
             }
         }
 

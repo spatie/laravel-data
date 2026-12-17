@@ -23,6 +23,9 @@ use Spatie\LaravelData\Support\DataContainer;
  */
 class CreationContext
 {
+    /** @var array<class-string<BaseData>> */
+    protected array $previousDataClasses = [];
+
     /**
      * @param class-string<TData> $dataClass
      * @param array<string|int> $currentPath
@@ -77,6 +80,8 @@ class CreationContext
         string $dataClass,
         string|int $path,
     ): self {
+        $this->previousDataClasses[] = $this->dataClass;
+
         $this->dataClass = $dataClass;
 
         $this->currentPath[] = $path;
@@ -87,6 +92,8 @@ class CreationContext
     /** @internal */
     public function previous(): self
     {
+        $this->dataClass = array_pop($this->previousDataClasses);
+
         array_pop($this->currentPath);
 
         return $this;
