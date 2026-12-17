@@ -15,9 +15,11 @@ use Spatie\LaravelData\DataPipes\ValidatePropertiesDataPipe;
 use Spatie\LaravelData\Normalizers\ArrayNormalizer;
 use Spatie\LaravelData\Resolvers\DataValidationRulesResolver;
 use Spatie\LaravelData\Resolvers\DataValidatorResolver;
+use Spatie\LaravelData\Resolvers\ValidatedPayloadResolver;
 use Spatie\LaravelData\Support\Creation\CreationContextFactory;
 use Spatie\LaravelData\Support\Validation\DataRules;
 use Spatie\LaravelData\Support\Validation\ValidationPath;
+use UnitEnum;
 
 /**
  * @property class-string<Data::class> $dataClass
@@ -40,11 +42,11 @@ class DataValidationAsserter
             : $dataClass;
     }
 
-    public function assertOk(array $payload): self
-    {
-        $this->dataClass::validate(
-            $this->pipePayload($payload)
-        );
+    public function assertOk(
+        array $payload,
+        string|UnitEnum|null $scenario = null,
+    ): self {
+        $this->validate($payload, $scenario);
 
         expect(true)->toBeTrue();
 
@@ -53,12 +55,11 @@ class DataValidationAsserter
 
     public function assertErrors(
         array $payload,
-        ?array $errors = null
+        ?array $errors = null,
+        string|UnitEnum|null $scenario = null,
     ): self {
         try {
-            $this->dataClass::validate(
-                $this->pipePayload($payload)
-            );
+            $this->validate($payload, $scenario);
         } catch (ValidationException $exception) {
             expect(true)->toBeTrue();
 
@@ -76,13 +77,15 @@ class DataValidationAsserter
 
     public function assertRules(
         array $rules,
-        array $payload = []
+        array $payload = [],
+        string|UnitEnum|null $scenario = null,
     ): self {
         $inferredRules = app(DataValidationRulesResolver::class)->execute(
             $this->dataClass,
             $this->pipePayload($payload),
             ValidationPath::create(),
             DataRules::create(),
+            $scenario,
         );
 
         $parser = new ValidationRuleParser($payload);
@@ -105,9 +108,7 @@ class DataValidationAsserter
     public function assertRedirect(array $payload, string $redirect): self
     {
         try {
-            $this->dataClass::validate(
-                $this->pipePayload($payload)
-            );
+            $this->validate($payload);
         } catch (ValidationException $exception) {
             expect($exception->redirectTo)->toBe($redirect);
 
@@ -122,9 +123,7 @@ class DataValidationAsserter
     public function assertErrorBag(array $payload, string $errorBag): self
     {
         try {
-            $this->dataClass::validate(
-                $this->pipePayload($payload)
-            );
+            $this->validate($payload);
         } catch (ValidationException $exception) {
             expect($exception->errorBag)->toBe($errorBag);
 
@@ -162,6 +161,19 @@ class DataValidationAsserter
         expect($validator->customAttributes)->toEqual($attributes);
 
         return $this;
+    }
+
+    private function validate(
+        array $payload,
+        string|UnitEnum|null $scenario = null,
+    ): void {
+        $validator = app(DataValidatorResolver::class)->execute(
+            $this->dataClass,
+            $this->pipePayload($payload),
+            $scenario,
+        );
+
+        app(ValidatedPayloadResolver::class)->execute($this->dataClass, $validator);
     }
 
     private function pipePayload(array $payload): array

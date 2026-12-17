@@ -19,9 +19,13 @@ use Illuminate\Validation\Validator;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\mock;
+use function Pest\Laravel\patchJson;
+use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 use function PHPUnit\Framework\assertFalse;
 
 use Spatie\LaravelData\Attributes\DataCollectionOf;
+use Spatie\LaravelData\Attributes\DataScenario;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Attributes\MapName;
 use Spatie\LaravelData\Attributes\MergeValidationRules;
@@ -43,6 +47,7 @@ use Spatie\LaravelData\Attributes\Validation\RequiredUnless;
 use Spatie\LaravelData\Attributes\Validation\RequiredWith;
 use Spatie\LaravelData\Attributes\Validation\RequiredWithout;
 use Spatie\LaravelData\Attributes\Validation\Rule;
+use Spatie\LaravelData\Attributes\Validation\RulesWhenScenario;
 use Spatie\LaravelData\Attributes\Validation\StringType;
 use Spatie\LaravelData\Attributes\Validation\Unique;
 use Spatie\LaravelData\Attributes\WithoutValidation;
@@ -69,6 +74,7 @@ use Spatie\LaravelData\Tests\Fakes\DataWithMapper;
 use Spatie\LaravelData\Tests\Fakes\DataWithReferenceFieldValidationAttribute;
 use Spatie\LaravelData\Tests\Fakes\DummyDataWithContextOverwrittenValidationRules;
 use Spatie\LaravelData\Tests\Fakes\Enums\DummyBackedEnum;
+use Spatie\LaravelData\Tests\Fakes\Enums\DummyUnitEnum;
 use Spatie\LaravelData\Tests\Fakes\Enums\PropertyMorphableEnum;
 use Spatie\LaravelData\Tests\Fakes\FakeAuthenticatable;
 use Spatie\LaravelData\Tests\Fakes\Models\DummyModel;
@@ -3485,6 +3491,215 @@ describe('property-morphable validation tests', function () {
                 'items.1.morphable.b_float' => ['The items.1.morphable.b float field is required.'],
                 'items.2.morphable.type' => ['The selected items.2.morphable.type is invalid for morph.'],
             ]);
+    });
+});
+
+describe('scenarios', function () {
+    it('only applies scenario rules when the scenario is active', function () {
+        $dataClass = new class () extends Data {
+            #[RulesWhenScenario('store', new Required(), new Min(8))]
+            public ?string $password = null;
+        };
+
+        DataValidationAsserter::for($dataClass)
+            ->assertRules(['password' => ['nullable', 'string']], ['password' => 'secret'])
+            ->assertOk(['password' => 'secret'])
+            ->assertRules([
+                'password' => ['nullable', 'string', 'required', 'min:8'],
+            ], ['password' => 'secret'], scenario: 'store')
+            ->assertErrors(['password' => 'secret'], [
+                'password' => ['The password field must be at least 8 characters.'],
+            ], scenario: 'store')
+            ->assertRules(['password' => ['nullable', 'string']], ['password' => 'secret'], scenario: 'update')
+            ->assertOk(['password' => 'secret'], scenario: 'update');
+    });
+
+    it('accepts string, array and rule object rules for a scenario', function () {
+        $dataClass = new class () extends Data {
+            #[RulesWhenScenario('store', 'required|min:3', ['max:10'], new LaravelIn(['admin', 'user']))]
+            public ?string $role = null;
+        };
+
+        DataValidationAsserter::for($dataClass)
+            ->assertRules([
+                'role' => ['nullable', 'string', 'required', 'min:3', 'max:10', new LaravelIn(['admin', 'user'])],
+            ], ['role' => 'admin'], scenario: 'store')
+            ->assertOk(['role' => 'admin'], scenario: 'store')
+            ->assertErrors(['role' => 'ab'], [
+                'role' => ['The role field must be at least 3 characters.', 'The selected role is invalid.'],
+            ], scenario: 'store');
+    });
+
+    it('requires an optional property in a scenario but skips a property with a default value', function () {
+        $dataClass = new class () extends Data {
+            #[RulesWhenScenario('store', new Required())]
+            public Optional|string $password;
+
+            #[RulesWhenScenario('store', new Required())]
+            public ?string $nickname = null;
+        };
+
+        DataValidationAsserter::for($dataClass)
+            ->assertRules(['password' => ['sometimes', 'string']])
+            ->assertOk([])
+            ->assertRules(['password' => ['string', 'required']], scenario: 'store')
+            ->assertErrors([], ['password' => ['The password field is required.']], scenario: 'store');
+    });
+
+    it('passes the scenario to nested data and collections', function () {
+        class TestValidationScenarioNestedData extends Data
+        {
+            public function __construct(
+                public string $role,
+                #[RulesWhenScenario('store', new RequiredIf('role', 'admin'), new Min(8))]
+                public Optional|string $password,
+            ) {
+            }
+        }
+
+        $parentClass = new class () extends Data {
+            public TestValidationScenarioNestedData $user;
+
+            #[DataCollectionOf(TestValidationScenarioNestedData::class)]
+            public array $users;
+        };
+
+        $payload = [
+            'user' => ['role' => 'admin'],
+            'users' => [
+                ['role' => 'admin'],
+                ['role' => 'user', 'password' => 'short'],
+            ],
+        ];
+
+        DataValidationAsserter::for($parentClass)
+            ->assertRules([
+                'user' => ['required', 'array'],
+                'user.role' => ['required', 'string'],
+                'user.password' => ['sometimes', 'string'],
+                'users' => ['present', 'array'],
+                'users.0.role' => ['required', 'string'],
+                'users.0.password' => ['sometimes', 'string'],
+                'users.1.role' => ['required', 'string'],
+                'users.1.password' => ['sometimes', 'string'],
+            ], $payload)
+            ->assertOk($payload)
+            ->assertRules([
+                'user' => ['required', 'array'],
+                'user.role' => ['required', 'string'],
+                'user.password' => ['string', 'required_if:user.role,admin', 'min:8'],
+                'users' => ['present', 'array'],
+                'users.0.role' => ['required', 'string'],
+                'users.0.password' => ['string', 'required_if:users.0.role,admin', 'min:8'],
+                'users.1.role' => ['required', 'string'],
+                'users.1.password' => ['string', 'required_if:users.1.role,admin', 'min:8'],
+            ], $payload, scenario: 'store')
+            ->assertErrors($payload, [
+                'user.password' => ['The user.password field is required when user.role is admin.'],
+                'users.0.password' => ['The users.0.password field is required when users.0.role is admin.'],
+                'users.1.password' => ['The users.1.password field must be at least 8 characters.'],
+            ], scenario: 'store');
+    });
+
+    it('passes the scenario to collections of a data object with a rules method', function () {
+        class TestValidationScenarioItemData extends Data
+        {
+            public function __construct(
+                #[RulesWhenScenario('store', new Required())]
+                public Optional|string $password,
+            ) {
+            }
+        }
+
+        $dataClass = new class () extends Data {
+            #[DataCollectionOf(TestValidationScenarioItemData::class)]
+            public array $items;
+
+            public static function rules(): array
+            {
+                return [];
+            }
+        };
+
+        DataValidationAsserter::for($dataClass)
+            ->assertRules([
+                'items' => ['present', 'array'],
+                'items.0.password' => ['sometimes', 'string'],
+            ], ['items' => [[]]])
+            ->assertOk(['items' => [[]]])
+            ->assertRules([
+                'items' => ['present', 'array'],
+                'items.0.password' => ['string', 'required'],
+            ], ['items' => [[]]], scenario: 'store')
+            ->assertErrors(['items' => [[]]], [
+                'items.0.password' => ['The items.0.password field is required.'],
+            ], scenario: 'store');
+    });
+
+    it('can set the scenario on an injected data object', function () {
+        class TestValidationScenarioInjectedData extends Data
+        {
+            public function __construct(
+                public string $name,
+                #[RulesWhenScenario('store', new Required())]
+                public Optional|string $password,
+            ) {
+            }
+        }
+
+        class TestValidationScenarioController
+        {
+            public function update(#[DataScenario('store')] TestValidationScenarioInjectedData $data): TestValidationScenarioInjectedData
+            {
+                return $data;
+            }
+        }
+
+        Route::post('/users', fn (#[DataScenario('store')] TestValidationScenarioInjectedData $data) => $data);
+        Route::put('/users', fn (TestValidationScenarioInjectedData $data) => $data);
+        Route::patch('/users', [TestValidationScenarioController::class, 'update']);
+
+        postJson('/users', ['name' => 'Ruben'])->assertJsonValidationErrors(['password' => 'The password field is required.']);
+        putJson('/users', ['name' => 'Ruben'])->assertOk();
+        patchJson('/users', ['name' => 'Ruben'])->assertJsonValidationErrors(['password' => 'The password field is required.']);
+    })->skip(fn () => version_compare(app()->version(), '13.15.0', '<'), 'Requires Laravel 13.15 or higher');
+
+    it('accepts one or more scenarios as strings or enums', function () {
+        $dataClass = new class () extends Data {
+            #[RulesWhenScenario([DummyBackedEnum::FOO, DummyUnitEnum::FOO], new Required())]
+            public Optional|string $password;
+        };
+
+        DataValidationAsserter::for($dataClass)
+            ->assertRules(['password' => ['string', 'required']], scenario: DummyBackedEnum::FOO)
+            ->assertErrors([], scenario: DummyBackedEnum::FOO)
+            ->assertRules(['password' => ['string', 'required']], scenario: 'foo')
+            ->assertErrors([], scenario: 'foo')
+            ->assertRules(['password' => ['string', 'required']], scenario: DummyUnitEnum::FOO)
+            ->assertErrors([], scenario: DummyUnitEnum::FOO)
+            ->assertRules(['password' => ['sometimes', 'string']], scenario: DummyBackedEnum::BOO)
+            ->assertOk([], scenario: DummyBackedEnum::BOO);
+    });
+
+    it('passes the scenario as it was set to the rules method', function () {
+        $dataClass = new class () extends Data {
+            public string $name;
+
+            public static function rules(ValidationContext $context): array
+            {
+                return $context->scenario === DummyBackedEnum::FOO
+                    ? ['name' => ['required', 'min:3']]
+                    : ['name' => ['required']];
+            }
+        };
+
+        DataValidationAsserter::for($dataClass)
+            ->assertRules(['name' => ['required', 'min:3']], ['name' => 'Ru'], scenario: DummyBackedEnum::FOO)
+            ->assertErrors(['name' => 'Ru'], [
+                'name' => ['The name field must be at least 3 characters.'],
+            ], scenario: DummyBackedEnum::FOO)
+            ->assertRules(['name' => ['required']], ['name' => 'Ru'], scenario: 'foo')
+            ->assertOk(['name' => 'Ru'], scenario: 'foo');
     });
 });
 

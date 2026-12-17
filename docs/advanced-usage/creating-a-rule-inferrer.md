@@ -21,6 +21,7 @@ The `ValidationContext` is also injected, this contains the following info:
 - **payload** the current payload respective to the data object which is being validated
 - **fullPayload** the full payload which is being validated
 - **validationPath** the path from the full payload to the current payload
+- **scenario** the active [validation scenario](/docs/laravel-data/v4/validation/scenarios), or `null` when none is set
 
 The `RulesCollection` contains all the rules for the property represented as `ValidationRule` objects.
 

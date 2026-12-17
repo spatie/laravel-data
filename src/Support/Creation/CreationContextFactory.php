@@ -17,6 +17,7 @@ use Spatie\LaravelData\CursorPaginatedDataCollection;
 use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\PaginatedDataCollection;
 use Spatie\LaravelData\Support\DataContainer;
+use UnitEnum;
 
 /**
  * @template TData
@@ -34,6 +35,7 @@ class CreationContextFactory
         public bool $useOptionalValues,
         public ?array $ignoredMagicalMethods,
         public ?GlobalCastsCollection $casts,
+        public string|UnitEnum|null $scenario = null,
     ) {
     }
 
@@ -66,6 +68,7 @@ class CreationContextFactory
             useOptionalValues: $creationContext->useOptionalValues,
             ignoredMagicalMethods: $creationContext->ignoredMagicalMethods,
             casts: $creationContext->casts,
+            scenario: $creationContext->scenario,
         );
     }
 
@@ -79,6 +82,13 @@ class CreationContextFactory
     public function withoutValidation(): self
     {
         $this->validationStrategy = ValidationStrategy::Disabled;
+
+        return $this;
+    }
+
+    public function withScenario(string|UnitEnum|null $scenario): self
+    {
+        $this->scenario = $scenario;
 
         return $this;
     }
@@ -196,6 +206,7 @@ class CreationContextFactory
             useOptionalValues: $this->useOptionalValues,
             ignoredMagicalMethods: $this->ignoredMagicalMethods,
             casts: $this->casts,
+            scenario: $this->scenario,
         );
     }
 
