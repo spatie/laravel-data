@@ -21,12 +21,12 @@ This opens up possibilities to create collections of Eloquent models:
 SongData::collect(Song::all()); // return an Eloquent collection of SongData objects
 ```
 
-Keep in mind that this Eloquent collection now contains data objects, not models. Code that treats it as a collection of
-models can fail. For example, eager loading relations on it with `loadMissing()` will call methods like
-`newQueryWithoutRelationships()` on the items, which data objects don't have. If you pass the result to such code, for
-example a package that builds API responses, ask for a regular Laravel collection instead:
+Keep in mind that this Eloquent collection contains data objects, not models. Methods that only work on models, like
+`load()` or `loadMissing()`, will fail. If you need a regular Laravel collection, ask for one:
 
 ```php
+use Illuminate\Support\Collection;
+
 SongData::collect(Song::all(), Collection::class); // return a Laravel collection of SongData objects
 ```
 
