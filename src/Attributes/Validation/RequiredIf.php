@@ -18,7 +18,7 @@ class RequiredIf extends StringValidationAttribute implements RequiringRule
 
     public function __construct(
         string|FieldReference $field,
-        array|string|BackedEnum|ExternalReference ...$values
+        array|string|int|float|bool|BackedEnum|ExternalReference ...$values
     ) {
         $this->field = $this->parseFieldReference($field);
         $this->values = Arr::flatten($values);

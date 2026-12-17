@@ -663,13 +663,19 @@ test('can use a reference to another field in data', function () {
         ->assertOk([
             'check_string' => '0',
         ])
+        ->assertOk([
+            'check_string' => false,
+        ])
         ->assertErrors([
             'check_string' => '1',
+        ])
+        ->assertErrors([
+            'check_string' => true,
         ])
         ->assertRules(
             rules: [
                 'check_string' => ['required', 'boolean'],
-                'string' => ['string', 'required_if:check_string,1'],
+                'string' => ['string', 'required_if:check_string,true'],
             ],
             payload: [
                 'check_string' => '1',
@@ -693,7 +699,7 @@ test('can use a reference to another field in nested data', function () {
             rules: [
                 'nested' => ['required', 'array'],
                 'nested.check_string' => ['required', 'boolean'],
-                'nested.string' => ['string', 'required_if:nested.check_string,1'],
+                'nested.string' => ['string', 'required_if:nested.check_string,true'],
             ],
             payload: [
                 'nested' => ['check_string' => '1'],
@@ -722,7 +728,7 @@ test('can use a reference to another field in a collection', function () {
             rules: [
                 'collection' => ['present', 'array'],
                 'collection.0.check_string' => ['required', 'boolean'],
-                'collection.0.string' => ['string', 'required_if:collection.0.check_string,1'],
+                'collection.0.string' => ['string', 'required_if:collection.0.check_string,true'],
             ],
             payload: [
                 'collection' => [['check_string' => '1']],
@@ -757,7 +763,7 @@ test('can use a reference to another field in a collection with nested data', fu
                 'collection' => ['present', 'array'],
                 'collection.0.nested' => ['required', 'array'],
                 'collection.0.nested.check_string' => ['required', 'boolean'],
-                'collection.0.nested.string' => ['string', 'required_if:collection.0.nested.check_string,1'],
+                'collection.0.nested.string' => ['string', 'required_if:collection.0.nested.check_string,true'],
             ],
             payload: [
                 'collection' => [
@@ -793,7 +799,7 @@ it('can reference to the root validated object in nested data', function () {
             rules: [
                 'check_string' => ['required', 'boolean'],
                 'nested' => ['required', 'array'],
-                'nested.string' => ['string', 'required_if:check_string,1'],
+                'nested.string' => ['string', 'required_if:check_string,true'],
             ],
             payload: [
                 'nested' => ['check_string' => '1'],
