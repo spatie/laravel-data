@@ -8,8 +8,6 @@ use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Attributes\MergeValidationRules;
 use Spatie\LaravelData\Attributes\Validation\ArrayType;
 use Spatie\LaravelData\Attributes\Validation\Present;
-use Spatie\LaravelData\Attributes\Validation\RulesWhenScenario;
-use Spatie\LaravelData\RuleInferrers\AttributesRuleInferrer;
 use Spatie\LaravelData\Support\DataClass;
 use Spatie\LaravelData\Support\DataConfig;
 use Spatie\LaravelData\Support\DataProperty;
@@ -30,7 +28,6 @@ class DataValidationRulesResolver
         protected RuleDenormalizer $ruleDenormalizer,
         protected DataMorphClassResolver $dataMorphClassResolver,
         protected DataClassFromValidationPayloadResolver $dataClassFromValidationPayloadResolver,
-        protected AttributesRuleInferrer $attributesRuleInferrer,
     ) {
     }
 
@@ -52,15 +49,10 @@ class DataValidationRulesResolver
                 continue;
             }
 
-            $usesDefaultValue = $dataProperty->hasDefaultValue
+            if ($dataProperty->hasDefaultValue
                 && Arr::has($fullPayload, $propertyPath->get()) === false
-                && ! array_key_exists($dataProperty->name, $overwrittenRules);
-
-            if ($usesDefaultValue && $scenario !== null) {
-                $this->resolveScenarioRulesForDefaultValue($dataProperty, $fullPayload, $path, $propertyPath, $dataRules, $scenario);
-            }
-
-            if ($usesDefaultValue) {
+                && ! array_key_exists($dataProperty->name, $overwrittenRules)
+            ) {
                 continue;
             }
 
@@ -138,30 +130,6 @@ class DataValidationRulesResolver
         );
 
         return $dataRules->rules;
-    }
-
-    protected function resolveScenarioRulesForDefaultValue(
-        DataProperty $dataProperty,
-        array $fullPayload,
-        ValidationPath $path,
-        ValidationPath $propertyPath,
-        DataRules $dataRules,
-        string|UnitEnum $scenario,
-    ): void {
-        $hasScenarioRules = collect($dataProperty->attributes->all(RulesWhenScenario::class))
-            ->contains(fn (RulesWhenScenario $rulesWhenScenario) => $rulesWhenScenario->appliesTo($scenario));
-
-        if (! $hasScenarioRules) {
-            return;
-        }
-
-        $rules = $this->attributesRuleInferrer->handle(
-            $dataProperty,
-            PropertyRules::create(),
-            $this->createValidationContext($fullPayload, $path, $scenario),
-        );
-
-        $dataRules->add($propertyPath, $this->ruleDenormalizer->execute($rules->all(), $path));
     }
 
     protected function resolveDataCollectionSpecificRules(
@@ -340,7 +308,12 @@ class DataValidationRulesResolver
         ValidationPath $path,
         string|UnitEnum|null $scenario,
     ): array {
-        $context = $this->createValidationContext($fullPayload, $path, $scenario);
+        $context = new ValidationContext(
+            $path->isRoot() ? $fullPayload : Arr::get($fullPayload, $path->get(), null),
+            $fullPayload,
+            $path,
+            $scenario,
+        );
 
         foreach ($this->dataConfig->ruleInferrers as $inferrer) {
             $inferrer->handle($property, $rules, $context);
@@ -349,19 +322,6 @@ class DataValidationRulesResolver
         return $this->ruleDenormalizer->execute(
             $rules->all(),
             $path
-        );
-    }
-
-    protected function createValidationContext(
-        array $fullPayload,
-        ValidationPath $path,
-        string|UnitEnum|null $scenario,
-    ): ValidationContext {
-        return new ValidationContext(
-            $path->isRoot() ? $fullPayload : Arr::get($fullPayload, $path->get(), null),
-            $fullPayload,
-            $path,
-            $scenario,
         );
     }
 }

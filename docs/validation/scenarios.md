@@ -15,17 +15,20 @@ Wrap the rules in a `RulesWhenScenario` attribute. They are only added when that
 use Spatie\LaravelData\Attributes\Validation\Min;
 use Spatie\LaravelData\Attributes\Validation\Required;
 use Spatie\LaravelData\Attributes\Validation\RulesWhenScenario;
+use Spatie\LaravelData\Optional;
 
 class UserData extends Data
 {
     public function __construct(
         public string $name,
         #[RulesWhenScenario('store', new Required(), new Min(8))]
-        public ?string $password = null,
+        public Optional|string $password,
     ) {
     }
 }
 ```
+
+The password is `Optional`, so it can be left out when no scenario is set. A property that should be required in a scenario should not have a default value, see [below](#properties-with-a-default-value).
 
 Besides validation attributes, `RulesWhenScenario` accepts the same rules as the `Rule` attribute: strings, arrays and Laravel rule objects:
 
@@ -33,17 +36,17 @@ Besides validation attributes, `RulesWhenScenario` accepts the same rules as the
 use Illuminate\Validation\Rules\In;
 
 #[RulesWhenScenario('store', 'required|min:8')]
-public ?string $password = null;
+public Optional|string $password;
 
 #[RulesWhenScenario('store', ['required'], new In(['admin', 'user']))]
-public ?string $role = null;
+public Optional|string $role;
 ```
 
 A rule can apply to more than one scenario:
 
 ```php
 #[RulesWhenScenario(['store', 'import'], new Required())]
-public ?string $password = null;
+public Optional|string $password;
 ```
 
 Rules outside a `RulesWhenScenario` attribute always apply.
@@ -79,27 +82,18 @@ The scenario is also used for nested data objects and collections of data object
 
 ## Properties with a default value
 
-Normally, a property with a default value is not validated when it is missing from the payload. It just gets its default value.
-
-When such a property has a `RulesWhenScenario` attribute for the active scenario, it is validated again. All its validation attributes are added, but no rules are inferred from its type:
+A property with a default value is not validated when it is missing from the payload. It just gets its default value. This also happens when a scenario is active, so a `RulesWhenScenario` attribute on such a property does nothing when the field is missing:
 
 ```php
-class UserData extends Data
-{
-    public function __construct(
-        #[RulesWhenScenario('store', new Required(), new Min(8))]
-        #[Max(20)]
-        public ?string $password = null,
-        #[RulesWhenScenario('store', new In(['user', 'admin']))]
-        public string $role = 'user',
-    ) {
-    }
-}
+#[RulesWhenScenario('store', new Required())]
+public ?string $password = null; // Not required in the store scenario when the password is missing
 ```
 
-When both fields are missing in the `store` scenario:
+Use `Optional` instead of a default value for a property that is required in some scenarios:
 
-* The password gets `required`, `min:8` and `max:20`, so it fails.
-* The role only gets the `In` rule. That rule only checks a value when the field is present, so the role passes and gets its default value. No `required` rule is inferred from the `string` type.
+```php
+#[RulesWhenScenario('store', new Required())]
+public Optional|string $password; // Required in the store scenario
+```
 
-So rules that check missing fields, like `Required`, `Present` or `Accepted`, make the field mandatory in that scenario. Other rules only apply when the field is sent.
+The rules are still checked when the field is sent, also for a property with a default value.

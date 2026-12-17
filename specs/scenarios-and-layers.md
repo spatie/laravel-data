@@ -112,7 +112,7 @@ public static function rules(ValidationContext $context): array
 
 * `RulesWhenScenario` accepts the same rules as the `Rule` attribute: validation attributes, strings, arrays and Laravel rule objects.
 * `ValidationContext->scenario` holds the scenario exactly as it was set, so it can be compared with an enum case.
-* A property with a default value that is missing from the payload is normally skipped. When a `RulesWhenScenario` for the active scenario exists on it, only the rules of that attribute are added. Inferred rules and other attributes stay skipped.
+* A property with a default value that is missing from the payload is always skipped, also when a scenario is active. A property that is required in some scenarios uses `Optional` instead of a default value.
 * `validate()`, `validateAndCreate()` and `getValidationRules()` did not get a scenario parameter, so overrides keep working. A scenario is set through the factory or the controller attribute.
 * `#[DataScenario]` is a Laravel contextual attribute and needs Laravel 13.15 or higher.
 

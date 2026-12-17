@@ -317,7 +317,7 @@ When a rule should only apply to some actions, for example when creating a user 
 
 ```php
 #[RulesWhenScenario('store', new Required(), new Min(8))]
-public ?string $password = null;
+public Optional|string $password;
 ```
 
 You can read more about this in the [scenarios](/docs/laravel-data/v4/validation/scenarios) section.
