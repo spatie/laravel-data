@@ -261,22 +261,31 @@ it('will wrap nested data collections within root data collection', function () 
         }
     }
 
-    expect(
-        RootCollectionWrappingItemData::collect([
-            ['name' => 'hello', 'items' => [['string' => 'hello'], ['string' => 'world']]],
-        ], DataCollection::class)->toResponse(\request())->getData(true)
-    )
-        ->toBe([
-            'wrap' => [[
-                'name' => 'hello',
-                'items' => [
-                    'wrap' => [
-                        ['string' => 'hello'],
-                        ['string' => 'world'],
-                    ],
-                ],
-            ]],
-        ]);
+    $collection = RootCollectionWrappingItemData::collect([
+        ['name' => 'global', 'items' => [['string' => 'hello']]],
+        new RootCollectionWrappingItemData(
+            'custom',
+            SimpleData::collect(['hello'], DataCollection::class)->wrap('custom-wrap'),
+        ),
+        new RootCollectionWrappingItemData(
+            'none',
+            SimpleData::collect(['hello'], DataCollection::class)->withoutWrapping(),
+        ),
+    ], DataCollection::class);
+
+    expect($collection->toResponse(\request())->getData(true))->toBe([
+        'wrap' => [
+            ['name' => 'global', 'items' => ['wrap' => [['string' => 'hello']]]],
+            ['name' => 'custom', 'items' => ['custom-wrap' => [['string' => 'hello']]]],
+            ['name' => 'none', 'items' => [['string' => 'hello']]],
+        ],
+    ]);
+
+    expect($collection->toArray())->toBe([
+        ['name' => 'global', 'items' => [['string' => 'hello']]],
+        ['name' => 'custom', 'items' => [['string' => 'hello']]],
+        ['name' => 'none', 'items' => [['string' => 'hello']]],
+    ]);
 });
 
 it('check laravel functionality', function () {
