@@ -3662,7 +3662,7 @@ describe('scenarios', function () {
         postJson('/users', ['name' => 'Ruben'])->assertJsonValidationErrors(['password' => 'The password field is required.']);
         putJson('/users', ['name' => 'Ruben'])->assertOk();
         patchJson('/users', ['name' => 'Ruben'])->assertJsonValidationErrors(['password' => 'The password field is required.']);
-    });
+    })->skip(fn () => version_compare(app()->version(), '13.15.0', '<'), 'Requires Laravel 13.15 or higher');
 
     it('accepts one or more scenarios as strings or enums', function () {
         $dataClass = new class () extends Data {
@@ -3701,4 +3701,36 @@ describe('scenarios', function () {
             ->assertRules(['name' => ['required']], ['name' => 'Ru'], scenario: 'foo')
             ->assertOk(['name' => 'Ru'], scenario: 'foo');
     });
+});
+
+it('uses the child constructor to decide if a property promoted in a parent constructor is required', function () {
+    abstract class TestValidationInheritedDefaultParentData extends Data
+    {
+        public function __construct(
+            public string $string = 'parent',
+        ) {
+        }
+    }
+
+    $childWithDefault = new class () extends TestValidationInheritedDefaultParentData {
+        public function __construct(string $string = 'child')
+        {
+            parent::__construct($string);
+        }
+    };
+
+    $childWithoutDefault = new class ('value') extends TestValidationInheritedDefaultParentData {
+        public function __construct(string $string)
+        {
+            parent::__construct($string);
+        }
+    };
+
+    DataValidationAsserter::for($childWithDefault)
+        ->assertOk([]);
+
+    DataValidationAsserter::for($childWithoutDefault)
+        ->assertErrors([], [
+            'string' => ['The string field is required.'],
+        ]);
 });

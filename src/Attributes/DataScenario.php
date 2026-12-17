@@ -3,6 +3,7 @@
 namespace Spatie\LaravelData\Attributes;
 
 use Attribute;
+use Exception;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Container\ContextualAttribute;
 use ReflectionNamedType;
@@ -19,8 +20,12 @@ class DataScenario implements ContextualAttribute
     ) {
     }
 
-    public function resolve(self $attribute, Container $container, ReflectionParameter $parameter): BaseData
+    public function resolve(self $attribute, Container $container, ?ReflectionParameter $parameter = null): BaseData
     {
+        if ($parameter === null) {
+            throw new Exception('The DataScenario attribute requires Laravel 13.15 or higher');
+        }
+
         $type = $parameter->getType();
 
         if (! $type instanceof ReflectionNamedType || $type->isBuiltin()) {
