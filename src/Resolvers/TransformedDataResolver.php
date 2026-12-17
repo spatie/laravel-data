@@ -182,11 +182,7 @@ class TransformedDataResolver
             return WrapExecutionType::TemporarilyDisabled;
         }
 
-        if ($currentContext->wrapExecutionType === WrapExecutionType::Enabled) {
-            return WrapExecutionType::Enabled;
-        }
-
-        return WrapExecutionType::TemporarilyDisabled;
+        return WrapExecutionType::Enabled;
     }
 
     protected function transformIterableItems(

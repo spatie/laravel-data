@@ -10,6 +10,7 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\withoutExceptionHandling;
 
+use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\Tests\Fakes\MultiNestedData;
@@ -245,6 +246,46 @@ it('will wrap responses which are data collections', function () {
                 ['string' => 'HELLO WORLD'],
             ],
         ]);
+});
+
+it('will wrap nested data collections within root data collection', function () {
+    config()->set('data.wrap', 'wrap');
+
+    class RootCollectionWrappingItemData extends Data
+    {
+        public function __construct(
+            public string $name,
+            #[DataCollectionOf(SimpleData::class)]
+            public DataCollection $items,
+        ) {
+        }
+    }
+
+    $collection = RootCollectionWrappingItemData::collect([
+        ['name' => 'global', 'items' => [['string' => 'hello']]],
+        new RootCollectionWrappingItemData(
+            'custom',
+            SimpleData::collect(['hello'], DataCollection::class)->wrap('custom-wrap'),
+        ),
+        new RootCollectionWrappingItemData(
+            'none',
+            SimpleData::collect(['hello'], DataCollection::class)->withoutWrapping(),
+        ),
+    ], DataCollection::class);
+
+    expect($collection->toResponse(\request())->getData(true))->toBe([
+        'wrap' => [
+            ['name' => 'global', 'items' => ['wrap' => [['string' => 'hello']]]],
+            ['name' => 'custom', 'items' => ['custom-wrap' => [['string' => 'hello']]]],
+            ['name' => 'none', 'items' => [['string' => 'hello']]],
+        ],
+    ]);
+
+    expect($collection->toArray())->toBe([
+        ['name' => 'global', 'items' => [['string' => 'hello']]],
+        ['name' => 'custom', 'items' => [['string' => 'hello']]],
+        ['name' => 'none', 'items' => [['string' => 'hello']]],
+    ]);
 });
 
 it('check laravel functionality', function () {
