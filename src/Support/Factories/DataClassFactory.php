@@ -5,6 +5,7 @@ namespace Spatie\LaravelData\Support\Factories;
 use Illuminate\Support\Collection;
 use ReflectionClass;
 use ReflectionMethod;
+use ReflectionParameter;
 use ReflectionProperty;
 use Spatie\LaravelData\Attributes\AutoLazy;
 use Spatie\LaravelData\Contracts\AppendableData;
@@ -153,23 +154,30 @@ class DataClassFactory
             return $reflectionClass->getDefaultProperties();
         }
 
-        // Promoted properties store their default on the constructor parameter, not the
-        // property declaration, so they are invisible to getDefaultProperties(). Walk up from
-        // the concrete class collecting them; first definition wins so closer ancestors take priority.
-        $promotedDefaults = [];
-        $class = $reflectionClass;
-        $constructor = $constructorReflectionMethod;
-        do {
-            foreach ($constructor?->getParameters() ?? [] as $parameter) {
-                if ($parameter->isPromoted() && $parameter->isDefaultValueAvailable() && ! array_key_exists($parameter->name, $promotedDefaults)) {
-                    $promotedDefaults[$parameter->name] = $parameter->getDefaultValue();
+        $values = collect($constructorReflectionMethod->getParameters())
+            ->filter(function (ReflectionParameter $parameter) use ($reflectionClass) {
+                if (! $parameter->isDefaultValueAvailable()) {
+                    return false;
                 }
-            }
-            $class = $class->getParentClass();
-            $constructor = $class ? $class->getConstructor() : null;
-        } while ($class);
 
-        return array_merge($reflectionClass->getDefaultProperties(), $promotedDefaults);
+                if (! $reflectionClass->hasProperty($parameter->name)) {
+                    return false;
+                }
+
+                $property = $reflectionClass->getProperty($parameter->name);
+
+                return $property->isPromoted()
+                    && (string) $property->getType() === (string) $parameter->getType();
+            })
+            ->mapWithKeys(fn (ReflectionParameter $parameter) => [
+                $parameter->name => $parameter->getDefaultValue(),
+            ])
+            ->toArray();
+
+        return array_merge(
+            $reflectionClass->getDefaultProperties(),
+            $values
+        );
     }
 
     /**

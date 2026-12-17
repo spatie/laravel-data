@@ -1618,6 +1618,28 @@ it('can use auto lazy to construct a data object with property promotion', funct
         ->each()->toBeInstanceOf(FakeNestedModelData::class);
 });
 
+it('uses the child constructor default for a property promoted in a parent constructor', function () {
+    abstract class TestCreationInheritedDefaultParentData extends Data
+    {
+        public function __construct(
+            public DummyBackedEnum $enum,
+            public string $string = 'parent',
+        ) {
+        }
+    }
+
+    $child = new class () extends TestCreationInheritedDefaultParentData {
+        public function __construct(string $enum = 'foo', string $string = 'child')
+        {
+            parent::__construct(DummyBackedEnum::from($enum), $string);
+        }
+    };
+
+    expect($child::from([]))
+        ->string->toBe('child')
+        ->enum->toBe(DummyBackedEnum::FOO);
+});
+
 it('can create a data object with inertia deferred properties', function () {
     $dataClass = new class () extends Data {
         public InertiaDeferred|string $deferred;
