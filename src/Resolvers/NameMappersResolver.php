@@ -11,84 +11,70 @@ use Spatie\LaravelData\Support\DataAttributesCollection;
 
 class NameMappersResolver
 {
-    public static function create(
-        array $ignoredMappers = [],
-        bool $fallbackToDefaults = true,
-    ): self {
-        return new self($ignoredMappers, $fallbackToDefaults);
-    }
-
-    public function __construct(
-        protected array $ignoredMappers = [],
-        protected bool $fallbackToDefaults = true,
-    ) {
-    }
-
+    /**
+     * @return array{
+     *     inputNameMapper: ?NameMapper,
+     *     outputNameMapper: ?NameMapper,
+     * }
+     */
     public function execute(
-        DataAttributesCollection $attributes
+        DataAttributesCollection $propertyAttributes,
+        ?DataAttributesCollection $classAttributes = null,
     ): array {
         return [
-            'inputNameMapper' => $this->resolveInputNameMapper($attributes),
-            'outputNameMapper' => $this->resolveOutputNameMapper($attributes),
+            'inputNameMapper' => $this->resolveNameMapper(
+                MapInputName::class,
+                'input',
+                $propertyAttributes,
+                $classAttributes,
+                config('data.name_mapping_strategy.input'),
+            ),
+            'outputNameMapper' => $this->resolveNameMapper(
+                MapOutputName::class,
+                'output',
+                $propertyAttributes,
+                $classAttributes,
+                config('data.name_mapping_strategy.output'),
+            ),
         ];
     }
 
-    public function resolveDefaults(): array
-    {
-        return [
-            'inputNameMapper' => $this->resolveDefaultNameMapper(config('data.name_mapping_strategy.input')),
-            'outputNameMapper' => $this->resolveDefaultNameMapper(config('data.name_mapping_strategy.output')),
-        ];
-    }
-
-    protected function resolveInputNameMapper(
-        DataAttributesCollection $attributes
+    /**
+     * @param class-string<MapInputName|MapOutputName> $attributeClass
+     * @param 'input'|'output' $direction
+     * @param DataAttributesCollection $propertyAttributes
+     * @param ?DataAttributesCollection $classAttributes
+     * @param ?string $globalMapper
+     */
+    protected function resolveNameMapper(
+        string $attributeClass,
+        string $direction,
+        DataAttributesCollection $propertyAttributes,
+        ?DataAttributesCollection $classAttributes,
+        ?string $globalMapper,
     ): ?NameMapper {
-        $mapper = $attributes->first(MapInputName::class)
-            ?? $attributes->first(MapName::class);
+        $propertyAttribute = $propertyAttributes->first($attributeClass)
+            ?? $propertyAttributes->first(MapName::class);
 
-        if ($mapper) {
-            return $this->resolveMapper($mapper->input);
+        if ($propertyAttribute !== null) {
+            return $this->resolveMapper($propertyAttribute->{$direction});
         }
 
-        if (! $this->fallbackToDefaults) {
+        $classAttribute = $classAttributes?->first($attributeClass)
+            ?? $classAttributes?->first(MapName::class);
+
+        if ($classAttribute !== null) {
+            return $this->resolveMapper($classAttribute->{$direction});
+        }
+
+        if ($globalMapper === null) {
             return null;
         }
 
-        return $this->resolveDefaultNameMapper(config('data.name_mapping_strategy.input'));
+        return $this->resolveMapper($globalMapper);
     }
 
-    protected function resolveOutputNameMapper(
-        DataAttributesCollection $attributes
-    ): ?NameMapper {
-        $mapper = $attributes->first(MapOutputName::class)
-            ?? $attributes->first(MapName::class);
-
-        if ($mapper) {
-            return $this->resolveMapper($mapper->output);
-        }
-
-        if (! $this->fallbackToDefaults) {
-            return null;
-        }
-
-        return $this->resolveDefaultNameMapper(config('data.name_mapping_strategy.output'));
-    }
-
-    protected function resolveMapper(string|int|NameMapper $value): ?NameMapper
-    {
-        $mapper = $this->resolveMapperClass($value);
-
-        foreach ($this->ignoredMappers as $ignoredMapper) {
-            if ($mapper instanceof $ignoredMapper) {
-                return null;
-            }
-        }
-
-        return $mapper;
-    }
-
-    protected function resolveMapperClass(int|string|NameMapper $value): NameMapper
+    protected function resolveMapper(int|string|NameMapper $value): NameMapper
     {
         if (is_int($value)) {
             return new ProvidedNameMapper($value);
@@ -103,15 +89,5 @@ class NameMappersResolver
         }
 
         return new ProvidedNameMapper($value);
-    }
-
-    protected function resolveDefaultNameMapper(
-        ?string $value,
-    ): ?NameMapper {
-        if ($value === null) {
-            return null;
-        }
-
-        return $this->resolveMapperClass($value);
     }
 }
