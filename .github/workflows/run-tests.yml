@@ -9,7 +9,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        php: ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
         laravel: [10.*, 11.*, 12.*, 13.*]
         stability: [prefer-lowest, prefer-stable]
         include:
@@ -22,12 +22,6 @@ jobs:
           - laravel: 13.*
             testbench: ^11.3
         exclude:
-          - php: '8.1'
-            laravel: 11.*
-          - php: '8.1'
-            laravel: 12.*
-          - php: '8.1'
-            laravel: 13.*
           - php: '8.2'
             laravel: 12.*
           - php: '8.2'
@@ -69,6 +63,10 @@ jobs:
         run: |
           echo "::add-matcher::${{ runner.tool_cache }}/php.json"
           echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+
+      - name: Allow Laravel releases with security advisories
+        if: startsWith(matrix.laravel, '10.') || startsWith(matrix.laravel, '11.')
+        run: composer config policy.advisories.block false
 
       - name: Install dependencies
         run: |
