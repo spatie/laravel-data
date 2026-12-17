@@ -961,7 +961,7 @@ it('will allow a nested data object to cast properties however it wants', functi
         ->model->id->toEqual(10);
 });
 
-it('can create a data object from a payload with nested data followed by a model', function () {
+it('restores the data class of the creation context after creating nested data', function () {
     $dataClass = new class () extends Data {
         public int $id;
 
@@ -986,6 +986,22 @@ it('can create a data object from a payload with nested data followed by a model
             ['string' => 'World'],
         ],
     ]);
+});
+
+it('restores the data class of the creation context when creating a nested collection item fails', function () {
+    $dataClass = new class () extends Data {
+        public ?int $id;
+
+        #[DataCollectionOf(MultiData::class)]
+        public array|string $collection;
+    };
+
+    $data = $dataClass::from(
+        ['collection' => [['first' => 'Only first']]],
+        new DummyModel(['id' => 10]),
+    );
+
+    expect($data->id)->toBe(10);
 });
 
 it('will allow a nested collection object to cast properties however it wants', function () {
