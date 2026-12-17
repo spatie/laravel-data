@@ -155,7 +155,20 @@ class DataClassFactory
         }
 
         $values = collect($constructorReflectionMethod->getParameters())
-            ->filter(fn (ReflectionParameter $parameter) => $parameter->isPromoted() && $parameter->isDefaultValueAvailable())
+            ->filter(function (ReflectionParameter $parameter) use ($reflectionClass) {
+                if (! $parameter->isDefaultValueAvailable()) {
+                    return false;
+                }
+
+                if (! $reflectionClass->hasProperty($parameter->name)) {
+                    return false;
+                }
+
+                $property = $reflectionClass->getProperty($parameter->name);
+
+                return $property->isPromoted()
+                    && (string) $property->getType() === (string) $parameter->getType();
+            })
             ->mapWithKeys(fn (ReflectionParameter $parameter) => [
                 $parameter->name => $parameter->getDefaultValue(),
             ])

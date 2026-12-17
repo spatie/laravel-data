@@ -3487,3 +3487,35 @@ describe('property-morphable validation tests', function () {
             ]);
     });
 });
+
+it('uses the child constructor to decide if a property promoted in a parent constructor is required', function () {
+    abstract class TestValidationInheritedDefaultParentData extends Data
+    {
+        public function __construct(
+            public string $string = 'parent',
+        ) {
+        }
+    }
+
+    $childWithDefault = new class () extends TestValidationInheritedDefaultParentData {
+        public function __construct(string $string = 'child')
+        {
+            parent::__construct($string);
+        }
+    };
+
+    $childWithoutDefault = new class ('value') extends TestValidationInheritedDefaultParentData {
+        public function __construct(string $string)
+        {
+            parent::__construct($string);
+        }
+    };
+
+    DataValidationAsserter::for($childWithDefault)
+        ->assertOk([]);
+
+    DataValidationAsserter::for($childWithoutDefault)
+        ->assertErrors([], [
+            'string' => ['The string field is required.'],
+        ]);
+});
