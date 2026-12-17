@@ -9,6 +9,7 @@ use Spatie\LaravelData\Contracts\BaseData;
 use Spatie\LaravelData\Contracts\ValidateableData;
 use Spatie\LaravelData\Support\Validation\DataRules;
 use Spatie\LaravelData\Support\Validation\ValidationPath;
+use UnitEnum;
 
 class DataValidatorResolver
 {
@@ -22,6 +23,7 @@ class DataValidatorResolver
     public function execute(
         string $dataClass,
         Arrayable|array $payload,
+        string|UnitEnum|null $scenario = null,
     ): Validator {
         $payload = $payload instanceof Arrayable ? $payload->toArray() : $payload;
 
@@ -29,7 +31,8 @@ class DataValidatorResolver
             $dataClass,
             $payload,
             ValidationPath::create(),
-            DataRules::create()
+            DataRules::create(),
+            $scenario,
         );
 
         ['messages' => $messages, 'attributes' => $attributes] = $this->dataValidationMessagesAndAttributesResolver->execute(

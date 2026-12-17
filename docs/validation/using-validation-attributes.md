@@ -310,3 +310,14 @@ class CustomRule extends CustomValidationAttribute
 
 Quick note: you can only use these rules as an attribute, not as a class rule within the static `rules` method of the
 data class.
+
+## Rules for a scenario
+
+When a rule should only apply to some actions, for example when creating a user but not when updating one, wrap it in a `RulesWhenScenario` attribute:
+
+```php
+#[RulesWhenScenario('store', new Required(), new Min(8))]
+public ?string $password = null;
+```
+
+You can read more about this in the [scenarios](/docs/laravel-data/v4/validation/scenarios) section.

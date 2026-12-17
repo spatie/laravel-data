@@ -220,4 +220,6 @@ The rules will be:
 
 It is also possible to retrieve the current path in the data object chain we're generating rules for right now by calling `$context->path`. In the case of our previous example this would be `songs.0` and `songs.1`;
 
+When the data object is validated for a [scenario](/docs/laravel-data/v4/validation/scenarios), `$context->scenario` contains that scenario, as the string or enum you set.
+
 Make sure the name of the parameter is `$context` in the `rules` method, otherwise no context will be injected.

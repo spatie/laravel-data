@@ -7,6 +7,7 @@ use Illuminate\Support\Arr;
 use Spatie\LaravelData\Support\Creation\CreationContext;
 use Spatie\LaravelData\Support\Creation\ValidationStrategy;
 use Spatie\LaravelData\Support\DataClass;
+use Spatie\LaravelData\Support\DataContainer;
 use Spatie\LaravelData\Support\DataProperty;
 
 class ValidatePropertiesDataPipe implements DataPipe
@@ -31,7 +32,13 @@ class ValidatePropertiesDataPipe implements DataPipe
             return $properties;
         }
 
-        ($class->name)::validate($properties);
+        $validator = DataContainer::get()->dataValidatorResolver()->execute(
+            $class->name,
+            $properties,
+            $creationContext->scenario,
+        );
+
+        DataContainer::get()->validatedPayloadResolver()->execute($class->name, $validator);
 
         $creationContext->validationStrategy = ValidationStrategy::AlreadyRan;
 

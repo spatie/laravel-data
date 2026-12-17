@@ -4,6 +4,7 @@ namespace Spatie\LaravelData\RuleInferrers;
 
 use Spatie\LaravelData\Attributes\Validation\Present;
 use Spatie\LaravelData\Attributes\Validation\Required;
+use Spatie\LaravelData\Attributes\Validation\RulesWhenScenario;
 use Spatie\LaravelData\Attributes\Validation\Sometimes;
 use Spatie\LaravelData\Support\DataProperty;
 use Spatie\LaravelData\Support\Validation\PropertyRules;
@@ -25,7 +26,7 @@ class AttributesRuleInferrer implements RuleInferrer
     ): PropertyRules {
         $inferredRules = $rules->all();
 
-        foreach ($property->attributes->all(ValidationRule::class) as $rule) {
+        foreach ($this->resolveAttributeRules($property, $context) as $rule) {
             if ($rule instanceof Present && $rules->hasType(RequiringRule::class)) {
                 $rules->removeType(RequiringRule::class);
             }
@@ -41,6 +42,26 @@ class AttributesRuleInferrer implements RuleInferrer
                 ));
 
                 $rules->add($attributeRule);
+            }
+        }
+
+        return $rules;
+    }
+
+    /** @return array<ValidationRule> */
+    protected function resolveAttributeRules(DataProperty $property, ValidationContext $context): array
+    {
+        $rules = [];
+
+        foreach ($property->attributes->all(ValidationRule::class) as $rule) {
+            if (! $rule instanceof RulesWhenScenario) {
+                $rules[] = $rule;
+
+                continue;
+            }
+
+            if ($rule->appliesTo($context->scenario)) {
+                array_push($rules, ...$this->rulesDenormalizer->execute($rule->rules));
             }
         }
 
