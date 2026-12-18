@@ -58,3 +58,13 @@ By default, five rule inferrers are enabled:
 - **AttributesRuleInferrer** will make sure that rule attributes we described above will also add their rules
 
 It is possible to write your rule inferrers. You can find more information [here](/docs/laravel-data/v4/advanced-usage/creating-a-rule-inferrer).
+
+## Union types
+
+Validation does not support union types like `SongData|int` or `SongData|AlbumData`.
+Laravel's validator cannot check a value against one set of rules or another, so the
+inferred rules for such a property can contradict each other. When you need to validate
+a union type, write the rules for that property yourself, for example in the `rules`
+method.
+
+Unions with `null`, `Optional` or `Lazy` are not affected and are validated as expected.

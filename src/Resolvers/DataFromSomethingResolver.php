@@ -48,27 +48,24 @@ class DataFromSomethingResolver
 
         $dataClass = $this->dataConfig->getDataClass($class);
 
+        $morphClassWasNotResolved = false;
+
         if ($dataClass->isAbstract === true && $dataClass->propertyMorphable === true) {
             $morphDataClass = $this->dataMorphClassResolver->execute($dataClass, array_map(
                 fn (Normalized|array $normalized) => $pipeline->transformNormalizedToArray($normalized, $creationContext),
                 $normalizedPayloads
             ));
 
-            if ($morphDataClass === null) {
-                $this->validateUnresolvedMorphableData(
-                    $creationContext,
+            $morphClassWasNotResolved = $morphDataClass === null;
+
+            if ($morphDataClass !== null) {
+                $this->replaceDataClassWithMorphedVersion(
+                    $morphDataClass,
                     $pipeline,
-                    $payloads,
-                    $normalizedPayloads,
+                    $creationContext,
+                    $class
                 );
             }
-
-            $this->replaceDataClassWithMorphedVersion(
-                $morphDataClass,
-                $pipeline,
-                $creationContext,
-                $class
-            );
         }
 
         $properties = $this->runPipeline(
@@ -78,44 +75,22 @@ class DataFromSomethingResolver
             $normalizedPayloads
         );
 
+        if ($morphClassWasNotResolved) {
+            throw CannotCreateAbstractClass::morphClassWasNotResolved(originalClass: $class);
+        }
+
         return $this->dataFromArrayResolver->execute($class, $properties);
     }
 
     protected function replaceDataClassWithMorphedVersion(
-        ?string $morphDataClass,
+        string $morphDataClass,
         ResolvedDataPipeline &$pipeline,
         CreationContext $creationContext,
         string &$class,
     ): void {
-        if ($morphDataClass === null) {
-            throw CannotCreateAbstractClass::morphClassWasNotResolved(originalClass: $class);
-        }
-
         $pipeline = $this->dataConfig->getResolvedDataPipeline($morphDataClass);
         $creationContext->dataClass = $morphDataClass;
         $class = $morphDataClass;
-    }
-
-    /**
-     * @param array<array<string, mixed>|Normalized> $normalizedPayloads
-     */
-    protected function validateUnresolvedMorphableData(
-        CreationContext $creationContext,
-        ResolvedDataPipeline $pipeline,
-        array $payloads,
-        array $normalizedPayloads,
-    ): void {
-        $payloadCount = count($payloads);
-
-        if ($payloadCount === 0) {
-            $pipeline->runValidationPipesOnNormalizedValue([], [], $creationContext);
-
-            return;
-        }
-
-        for ($i = 0; $i < $payloadCount; $i++) {
-            $pipeline->runValidationPipesOnNormalizedValue($payloads[$i], $normalizedPayloads[$i], $creationContext);
-        }
     }
 
     protected function createFromCustomCreationMethod(

@@ -2,8 +2,10 @@
 
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -37,6 +39,7 @@ use Spatie\LaravelData\Data;
 use Spatie\LaravelData\DataCollection;
 use Spatie\LaravelData\DataPipeline;
 use Spatie\LaravelData\DataPipes\DataPipe;
+use Spatie\LaravelData\Exceptions\CannotCastEnum;
 use Spatie\LaravelData\Exceptions\CannotCreateAbstractClass;
 use Spatie\LaravelData\Exceptions\CannotCreateData;
 use Spatie\LaravelData\Exceptions\CannotSetComputedValue;
@@ -1921,9 +1924,86 @@ describe('property-morphable creation tests', function () {
             ->enum->toEqual(DummyBackedEnum::FOO);
     });
 
-    it('will throw an exception when a property morphable data class is not found', function () {
-        expect(fn () => AbstractPropertyMorphableData::from([
-            'variant' => 'c',
-        ]))->toThrow(CannotCreateAbstractClass::class);
-    });
+    it('will throw an exception when a property morphable data class is not found', function (Closure $create, string $exception) {
+        expect($create)->toThrow($exception);
+    })->with([
+        'missing variant' => [
+            fn () => AbstractPropertyMorphableData::from([]),
+            CannotCreateAbstractClass::class,
+        ],
+        'unknown variant' => [
+            fn () => AbstractPropertyMorphableData::from(['variant' => 'c']),
+            CannotCastEnum::class,
+        ],
+        'request without validation' => [
+            fn () => AbstractPropertyMorphableData::factory()->withoutValidation()->from(Request::create('/', 'POST', [])),
+            CannotCreateAbstractClass::class,
+        ],
+        'missing variant with validation' => [
+            fn () => AbstractPropertyMorphableData::validateAndCreate([]),
+            ValidationException::class,
+        ],
+        'unknown variant with validation' => [
+            fn () => AbstractPropertyMorphableData::validateAndCreate(['variant' => 'c']),
+            ValidationException::class,
+        ],
+        'array variant with validation' => [
+            fn () => AbstractPropertyMorphableData::validateAndCreate(['variant' => ['a']]),
+            ValidationException::class,
+        ],
+        'unknown variant from a request' => [
+            fn () => AbstractPropertyMorphableData::from(Request::create('/', 'POST', ['variant' => 'c'])),
+            ValidationException::class,
+        ],
+        'unauthorized request' => [
+            function () {
+                abstract class TestUnauthorizedPropertyMorphableData extends Data implements PropertyMorphableData
+                {
+                    public function __construct(
+                        #[PropertyForMorph]
+                        public string $variant,
+                    ) {
+                    }
+
+                    public static function authorize(): bool
+                    {
+                        return false;
+                    }
+
+                    public static function morph(array $properties): ?string
+                    {
+                        return null;
+                    }
+                }
+
+                TestUnauthorizedPropertyMorphableData::from(Request::create('/', 'POST', ['variant' => 'c']));
+            },
+            AuthorizationException::class,
+        ],
+        'validation passes' => [
+            function () {
+                abstract class TestPropertyMorphableDataWithoutRules extends Data implements PropertyMorphableData
+                {
+                    public function __construct(
+                        #[PropertyForMorph]
+                        public string $variant,
+                    ) {
+                    }
+
+                    public static function rules(): array
+                    {
+                        return ['variant' => []];
+                    }
+
+                    public static function morph(array $properties): ?string
+                    {
+                        return null;
+                    }
+                }
+
+                TestPropertyMorphableDataWithoutRules::validateAndCreate(['variant' => 'c']);
+            },
+            CannotCreateAbstractClass::class,
+        ],
+    ]);
 });
