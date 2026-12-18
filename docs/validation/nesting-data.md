@@ -47,16 +47,39 @@ class AlbumData extends Data
 }
 ```
 
-In this case the validation rules for `AlbumData` would look like this:
+The package generates the rules for every item in the payload, using the rules defined on the data class for that collection. For a payload with two songs, the validation rules for `AlbumData` would look like this:
 
 ```php
 [
     'title' => ['required', 'string'],
-    'songs' => ['present', 'array', new NestedRules()],
+    'songs' => ['present', 'array'],
+    'songs.0.title' => ['required', 'string'],
+    'songs.0.artist' => ['required', 'string'],
+    'songs.1.title' => ['required', 'string'],
+    'songs.1.artist' => ['required', 'string'],
 ]
 ```
 
-The `NestedRules` class is a Laravel validation rule that will validate each item within the collection for the rules defined on the data class for that collection. 
+The keys of the collection are used to build the rules, and Laravel gives a special meaning to an asterisk and a backslash in a rule. An item with a key that contains an asterisk or ends with a backslash will therefore always fail validation:
+
+```php
+AlbumData::validate([
+    'title' => 'Whenever You Need Somebody',
+    'songs' => [
+        'side*a' => ['title' => 'Never Gonna Give You Up', 'artist' => 'Rick Astley'],
+        'side\\' => ['title' => 'Together Forever', 'artist' => 'Rick Astley'],
+    ],
+]);
+```
+
+This throws a validation exception with the following errors:
+
+```php
+[
+    'songs.side*a' => ['The songs.side*a key must not contain an asterisk or end with a backslash.'],
+    'songs.side\\' => ['The songs.side\\ key must not contain an asterisk or end with a backslash.'],
+]
+```
 
 ## Nullable and Optional nested data
 
@@ -100,7 +123,7 @@ class AlbumData extends Data
 {
     public function __construct(
         public string $title,
-        public ArtistData $artist,
+        public ArtistData|Optional $artist,
     ) {
     }
 }
@@ -111,7 +134,7 @@ There's a small difference compared against nullable, though. When no value was 
 ```php
 [
     'title' => ['required', 'string'],
-    'artist' => ['present', 'array', new NestedRules()],
+    'artist' => ['sometimes', 'array'],
 ]
 ```
 

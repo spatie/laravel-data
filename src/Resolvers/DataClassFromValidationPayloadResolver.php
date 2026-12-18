@@ -2,7 +2,6 @@
 
 namespace Spatie\LaravelData\Resolvers;
 
-use Illuminate\Support\Arr;
 use Spatie\LaravelData\Support\DataClass;
 use Spatie\LaravelData\Support\DataConfig;
 use Spatie\LaravelData\Support\Validation\ValidationPath;
@@ -26,9 +25,7 @@ class DataClassFromValidationPayloadResolver
             return $dataClass;
         }
 
-        $payload = $path->isRoot()
-            ? $fullPayload
-            : Arr::get($fullPayload, $path->get()) ?? [];
+        $payload = $path->valueIn($fullPayload) ?? [];
 
         $morphedClass = $this->dataMorphClassResolver->execute(
             $dataClass,

@@ -68,3 +68,39 @@ it('expands deeply nested glob segments in validation paths', function () {
         'sections.1.items.0.name',
     ]);
 });
+
+it('treats dots in a property as nesting', function () {
+    $path = ValidationPath::create('items')->property('meta.title');
+
+    expect($path->get())->toBe('items.meta.title');
+    expect($path->equals('items.meta.title'))->toBeTrue();
+    expect($path->valueIn(['items' => ['meta' => ['title' => 'Hello']]]))->toBe('Hello');
+});
+
+it('treats dots in a key as part of the key', function () {
+    $path = ValidationPath::create('items')->key('en.greeting')->property('title');
+
+    expect($path->get())->toBe('items.en\.greeting.title');
+    expect($path->get(escaped: false))->toBe('items.en.greeting.title');
+    expect($path->valueIn(['items' => ['en.greeting' => ['title' => 'Hello']]]))->toBe('Hello');
+    expect($path->valueIn(['items' => ['en' => ['greeting' => ['title' => 'Hello']]]]))->toBeNull();
+});
+
+it('can find a value in a payload', function () {
+    $payload = ['items' => [3 => ['title' => null]]];
+
+    expect(ValidationPath::create()->valueIn($payload))->toBe($payload);
+    expect(ValidationPath::create('items')->key(3)->valueIn($payload))->toBe(['title' => null]);
+    expect(ValidationPath::create('items.3.title')->valueIn($payload, 'default'))->toBeNull();
+    expect(ValidationPath::create('items.3.missing')->valueIn($payload, 'default'))->toBe('default');
+    expect(ValidationPath::create('items.3.title.deeper')->valueIn($payload, 'default'))->toBe('default');
+});
+
+it('can check if a value exists in a payload', function () {
+    $payload = ['items' => [3 => ['title' => null]]];
+
+    expect(ValidationPath::create()->existsIn($payload))->toBeTrue();
+    expect(ValidationPath::create('items.3.title')->existsIn($payload))->toBeTrue();
+    expect(ValidationPath::create('items.3.missing')->existsIn($payload))->toBeFalse();
+    expect(ValidationPath::create('items.3.title.deeper')->existsIn($payload))->toBeFalse();
+});

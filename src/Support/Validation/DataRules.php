@@ -2,12 +2,13 @@
 
 namespace Spatie\LaravelData\Support\Validation;
 
-use Illuminate\Validation\NestedRules;
-
 class DataRules
 {
+    /** @var array<string, true> */
+    protected array $overwrittenItemRules = [];
+
     /**
-     * @param array<array|\Spatie\LaravelData\Support\Validation\PropertyRules|NestedRules> $rules
+     * @param array<array|\Spatie\LaravelData\Support\Validation\PropertyRules> $rules
      */
     public function __construct(
         public array $rules = [],
@@ -37,12 +38,15 @@ class DataRules
         return $this;
     }
 
-    public function addCollection(
-        ValidationPath $path,
-        NestedRules $rules
-    ): self {
-        $this->rules["{$path->get()}.*"] = $rules;
+    public function overwriteItemRules(ValidationPath $collectionPath): self
+    {
+        $this->overwrittenItemRules[$collectionPath->get()] = true;
 
         return $this;
+    }
+
+    public function hasOverwrittenItemRules(ValidationPath $collectionPath): bool
+    {
+        return isset($this->overwrittenItemRules[$collectionPath->get()]);
     }
 }

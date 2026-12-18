@@ -3,8 +3,6 @@
 namespace Spatie\LaravelData\Resolvers;
 
 use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Attributes\MergeValidationRules;
 use Spatie\LaravelData\Attributes\Validation\ArrayType;
 use Spatie\LaravelData\Attributes\Validation\Present;
@@ -13,6 +11,7 @@ use Spatie\LaravelData\Support\DataConfig;
 use Spatie\LaravelData\Support\DataProperty;
 use Spatie\LaravelData\Support\Validation\DataRules;
 use Spatie\LaravelData\Support\Validation\EnsurePropertyMorphable;
+use Spatie\LaravelData\Support\Validation\EnsureSupportedCollectionKey;
 use Spatie\LaravelData\Support\Validation\PropertyRules;
 use Spatie\LaravelData\Support\Validation\RuleDenormalizer;
 use Spatie\LaravelData\Support\Validation\RuleNormalizer;
@@ -41,6 +40,11 @@ class DataValidationRulesResolver
         $dataClass = $this->dataClassFromValidationPayloadResolver->execute($class, $fullPayload, $path);
 
         $overwrittenRules = $this->resolveOverwrittenRules($dataClass, $fullPayload, $path, $scenario);
+        $shouldMergeRules = $dataClass->attributes->has(MergeValidationRules::class);
+
+        if (! $shouldMergeRules) {
+            $this->registerOverwrittenItemRules($overwrittenRules, $fullPayload, $path, $dataRules);
+        }
 
         foreach ($dataClass->properties as $dataProperty) {
             $propertyPath = $path->property($dataProperty->inputMappedName ?? $dataProperty->name);
@@ -50,14 +54,14 @@ class DataValidationRulesResolver
             }
 
             if ($dataProperty->hasDefaultValue
-                && Arr::has($fullPayload, $propertyPath->get()) === false
+                && $propertyPath->existsIn($fullPayload) === false
                 && ! array_key_exists($dataProperty->name, $overwrittenRules)
             ) {
                 continue;
             }
 
-            $isOptionalAndEmpty = $dataProperty->type->isOptional && Arr::has($fullPayload, $propertyPath->get()) === false;
-            $isNullableAndEmpty = $dataProperty->type->isNullable && Arr::get($fullPayload, $propertyPath->get()) === null;
+            $isOptionalAndEmpty = $dataProperty->type->isOptional && $propertyPath->existsIn($fullPayload) === false;
+            $isNullableAndEmpty = $dataProperty->type->isNullable && $propertyPath->valueIn($fullPayload) === null;
 
             if ($dataProperty->type->kind->isDataRelated() && ($isOptionalAndEmpty || $isNullableAndEmpty)) {
                 $this->resolveToplevelRules(
@@ -95,7 +99,6 @@ class DataValidationRulesResolver
 
             if ($dataProperty->type->kind->isDataCollectable()) {
                 $this->resolveDataCollectionSpecificRules(
-                    $dataClass,
                     $dataProperty,
                     $fullPayload,
                     $path,
@@ -124,7 +127,7 @@ class DataValidationRulesResolver
 
         $this->applyOverwrittenRules(
             $overwrittenRules,
-            $dataClass->attributes->has(MergeValidationRules::class),
+            $shouldMergeRules,
             $path,
             $dataRules,
         );
@@ -133,7 +136,6 @@ class DataValidationRulesResolver
     }
 
     protected function resolveDataCollectionSpecificRules(
-        DataClass $dataClass,
         DataProperty $dataProperty,
         array $fullPayload,
         ValidationPath $path,
@@ -151,48 +153,24 @@ class DataValidationRulesResolver
             shouldBePresent: true
         );
 
-        $collectionPayload = Arr::get($fullPayload, $propertyPath->get());
+        if ($dataRules->hasOverwrittenItemRules($propertyPath)) {
+            return;
+        }
+
+        $collectionPayload = $propertyPath->valueIn($fullPayload);
 
         if (! is_array($collectionPayload)) {
             return;
         }
 
-        $itemDataClass = $this->dataConfig->getDataClass($dataProperty->type->dataClass);
-
-        if (! $itemDataClass->hasDynamicValidationRules && ! $dataClass->hasDynamicValidationRules) {
-            $this->resolveStaticCollectionRules(
-                $itemDataClass,
-                $collectionPayload,
-                $fullPayload,
-                $propertyPath,
-                $dataRules,
-                $scenario,
-            );
-
-            return;
-        }
-
-        $this->resolveDynamicCollectionRules(
-            $dataProperty,
-            $fullPayload,
-            $propertyPath,
-            $dataRules,
-            $scenario,
-        );
-    }
-
-    protected function resolveStaticCollectionRules(
-        DataClass $itemDataClass,
-        array $collectionPayload,
-        array $fullPayload,
-        ValidationPath $propertyPath,
-        DataRules $dataRules,
-        string|UnitEnum|null $scenario,
-    ): void {
         foreach ($collectionPayload as $key => $value) {
-            // A literal dot in the key (e.g. `en.greeting`) is otherwise read back
-            // by Laravel's validator as a nested path separator.
-            $itemPath = $propertyPath->property(str_replace('.', '\.', (string) $key));
+            if (! EnsureSupportedCollectionKey::supports($key)) {
+                $dataRules->add($propertyPath->property('*'), [new EnsureSupportedCollectionKey()]);
+
+                continue;
+            }
+
+            $itemPath = $propertyPath->key($key);
 
             if (! is_array($value)) {
                 $dataRules->add($itemPath, ['array']);
@@ -201,7 +179,7 @@ class DataValidationRulesResolver
             }
 
             $this->execute(
-                $itemDataClass->name,
+                $dataProperty->type->dataClass,
                 $fullPayload,
                 $itemPath,
                 $dataRules,
@@ -210,30 +188,23 @@ class DataValidationRulesResolver
         }
     }
 
-    protected function resolveDynamicCollectionRules(
-        DataProperty $dataProperty,
+    protected function registerOverwrittenItemRules(
+        array $overwrittenRules,
         array $fullPayload,
-        ValidationPath $propertyPath,
+        ValidationPath $path,
         DataRules $dataRules,
-        string|UnitEnum|null $scenario,
     ): void {
-        $dataRules->addCollection($propertyPath, Rule::forEach(function (mixed $value, mixed $attribute) use ($fullPayload, $dataProperty, $scenario) {
-            if (! is_array($value)) {
-                return ['array'];
+        foreach (array_keys($overwrittenRules) as $key) {
+            if (! str_ends_with($key, '.*')) {
+                continue;
             }
 
-            $rules = $this->execute(
-                $dataProperty->type->dataClass,
-                $fullPayload,
-                ValidationPath::create($attribute),
-                DataRules::create(),
-                $scenario,
-            );
+            $collectionPath = $path->property(substr($key, 0, -2));
 
-            return collect($rules)->keyBy(
-                fn (mixed $rules, string $key) => Str::after($key, "{$attribute}.") // TODO: let's do this better
-            )->all();
-        }));
+            foreach ($collectionPath->matchingWildcardPayloadValidationPaths($fullPayload) as $matchingPath) {
+                $dataRules->overwriteItemRules($matchingPath);
+            }
+        }
     }
 
     protected function resolveToplevelRules(
@@ -276,7 +247,7 @@ class DataValidationRulesResolver
         }
 
         $validationContext = new ValidationContext(
-            $path->isRoot() ? $fullPayload : Arr::get($fullPayload, $path->get(), []),
+            $path->valueIn($fullPayload, []),
             $fullPayload,
             $path,
             $scenario,
@@ -311,7 +282,7 @@ class DataValidationRulesResolver
         string|UnitEnum|null $scenario,
     ): array {
         $context = new ValidationContext(
-            $path->isRoot() ? $fullPayload : Arr::get($fullPayload, $path->get(), null),
+            $path->valueIn($fullPayload),
             $fullPayload,
             $path,
             $scenario,
