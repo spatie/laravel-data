@@ -15,7 +15,7 @@ class SongData extends Data
     }
     
     public static function fromRequest(Request $request): static{
-        return new self("{$request->input('first_name')} {$request->input('last_name')}")
+        return new self("{$request->input('first_name')} {$request->input('last_name')}");
     }
     
     public static function rules(): array
