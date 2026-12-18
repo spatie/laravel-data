@@ -86,7 +86,7 @@ it('treats dots in a key as part of the key', function () {
     expect($path->valueIn(['items' => ['en' => ['greeting' => ['title' => 'Hello']]]]))->toBeNull();
 });
 
-it('can find a value in a payload', function () {
+it('can find values in a payload', function () {
     $payload = ['items' => [3 => ['title' => null]]];
 
     expect(ValidationPath::create()->valueIn($payload))->toBe($payload);
@@ -94,13 +94,17 @@ it('can find a value in a payload', function () {
     expect(ValidationPath::create('items.3.title')->valueIn($payload, 'default'))->toBeNull();
     expect(ValidationPath::create('items.3.missing')->valueIn($payload, 'default'))->toBe('default');
     expect(ValidationPath::create('items.3.title.deeper')->valueIn($payload, 'default'))->toBe('default');
-});
-
-it('can check if a value exists in a payload', function () {
-    $payload = ['items' => [3 => ['title' => null]]];
 
     expect(ValidationPath::create()->existsIn($payload))->toBeTrue();
     expect(ValidationPath::create('items.3.title')->existsIn($payload))->toBeTrue();
     expect(ValidationPath::create('items.3.missing')->existsIn($payload))->toBeFalse();
     expect(ValidationPath::create('items.3.title.deeper')->existsIn($payload))->toBeFalse();
+});
+
+it('can find values in objects with array access in a payload', function () {
+    $payload = ['items' => collect(['a' => ['title' => 'Hello']])];
+
+    expect(ValidationPath::create('items.a.title')->valueIn($payload))->toBe('Hello');
+    expect(ValidationPath::create('items.a.title')->existsIn($payload))->toBeTrue();
+    expect(ValidationPath::create('items.b')->existsIn($payload))->toBeFalse();
 });
