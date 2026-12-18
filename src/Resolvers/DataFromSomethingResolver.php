@@ -48,18 +48,24 @@ class DataFromSomethingResolver
 
         $dataClass = $this->dataConfig->getDataClass($class);
 
+        $morphClassWasNotResolved = false;
+
         if ($dataClass->isAbstract === true && $dataClass->propertyMorphable === true) {
             $morphDataClass = $this->dataMorphClassResolver->execute($dataClass, array_map(
                 fn (Normalized|array $normalized) => $pipeline->transformNormalizedToArray($normalized, $creationContext),
                 $normalizedPayloads
             ));
 
-            $this->replaceDataClassWithMorphedVersion(
-                $morphDataClass,
-                $pipeline,
-                $creationContext,
-                $class
-            );
+            $morphClassWasNotResolved = $morphDataClass === null;
+
+            if ($morphDataClass !== null) {
+                $this->replaceDataClassWithMorphedVersion(
+                    $morphDataClass,
+                    $pipeline,
+                    $creationContext,
+                    $class
+                );
+            }
         }
 
         $properties = $this->runPipeline(
@@ -69,19 +75,19 @@ class DataFromSomethingResolver
             $normalizedPayloads
         );
 
+        if ($morphClassWasNotResolved) {
+            throw CannotCreateAbstractClass::morphClassWasNotResolved(originalClass: $class);
+        }
+
         return $this->dataFromArrayResolver->execute($class, $properties);
     }
 
     protected function replaceDataClassWithMorphedVersion(
-        ?string $morphDataClass,
+        string $morphDataClass,
         ResolvedDataPipeline &$pipeline,
         CreationContext $creationContext,
         string &$class,
     ): void {
-        if ($morphDataClass === null) {
-            throw CannotCreateAbstractClass::morphClassWasNotResolved(originalClass: $class);
-        }
-
         $pipeline = $this->dataConfig->getResolvedDataPipeline($morphDataClass);
         $creationContext->dataClass = $morphDataClass;
         $class = $morphDataClass;

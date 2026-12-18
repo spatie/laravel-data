@@ -87,6 +87,7 @@ use Spatie\LaravelData\Tests\Fakes\SimpleDataWithOverwrittenRules;
 use Spatie\LaravelData\Tests\Fakes\Support\FakeInjectable;
 use Spatie\LaravelData\Tests\Fakes\ValidationAttributes\PassThroughCustomValidationAttribute;
 use Spatie\LaravelData\Tests\TestSupport\DataValidationAsserter;
+use stdClass;
 
 it('can validate a string', function () {
     $dataClass = new class () extends Data {
@@ -3062,6 +3063,22 @@ describe('property-morphable validation tests', function () {
                 ],
             ])
             ->assertErrors([
+                'variant' => ['a'],
+            ], [
+                'variant' => [
+                    'The selected variant is invalid.',
+                    'The selected variant is invalid for morph.',
+                ],
+            ])
+            ->assertErrors([
+                'variant' => new stdClass(),
+            ], [
+                'variant' => [
+                    'The selected variant is invalid.',
+                    'The selected variant is invalid for morph.',
+                ],
+            ])
+            ->assertErrors([
                 'variant' => 'a',
             ], [
                 'a' => ['The a field is required.'],
@@ -3137,8 +3154,39 @@ describe('property-morphable validation tests', function () {
             ], [
                 'nestedCollection.0.enum' => ['The selected nested collection.0.enum is invalid.'],
             ])
+            ->assertErrors([
+                'nestedCollection' => [['variant' => ['a']]],
+            ], [
+                'nestedCollection.0.variant' => [
+                    'The selected nested collection.0.variant is invalid.',
+                    'The selected nested collection.0.variant is invalid for morph.',
+                ],
+            ])
+            ->assertErrors([
+                'nestedCollection' => ['dog'],
+            ], [
+                'nestedCollection.0' => ['The nested collection.0 field must be an array.'],
+            ])
             ->assertOk([
                 'nestedCollection' => [['variant' => 'a', 'a' => 'foo', 'enum' => 'foo'], ['variant' => 'b', 'b' => 'bar']],
+            ]);
+
+        DataValidationAsserter::for(new class () extends Data {
+            public AbstractPropertyMorphableData $nested;
+        })
+            ->assertErrors([
+                'nested' => ['variant' => ['a']],
+            ], [
+                'nested.variant' => [
+                    'The selected nested.variant is invalid.',
+                    'The selected nested.variant is invalid for morph.',
+                ],
+            ])
+            ->assertErrors([
+                'nested' => 'dog',
+            ], [
+                'nested' => ['The nested field must be an array.'],
+                'nested.variant' => ['The nested.variant field is required.'],
             ]);
     });
 
