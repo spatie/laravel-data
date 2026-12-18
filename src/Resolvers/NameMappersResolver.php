@@ -11,6 +11,9 @@ use Spatie\LaravelData\Support\DataAttributesCollection;
 
 class NameMappersResolver
 {
+    /** @var array<class-string<NameMapper>, NameMapper> */
+    protected array $resolvedMappers = [];
+
     /**
      * @return array{
      *     inputNameMapper: ?NameMapper,
@@ -85,7 +88,7 @@ class NameMappersResolver
         }
 
         if (is_a($value, NameMapper::class, true)) {
-            return resolve($value);
+            return $this->resolvedMappers[$value] ??= resolve($value);
         }
 
         return new ProvidedNameMapper($value);

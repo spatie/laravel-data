@@ -188,3 +188,30 @@ it('prefers a class mapper over the default mappers', function () {
         'outputNameMapper' => new CamelCaseMapper(),
     ]);
 });
+
+it('resolves a mapper class from the container only once', function () {
+    $resolved = 0;
+
+    app()->bind(SnakeCaseMapper::class, function () use (&$resolved) {
+        $resolved++;
+
+        return new SnakeCaseMapper();
+    });
+
+    $classAttributes = getClassAttributes(new #[MapName(SnakeCaseMapper::class)] class () {
+        public $property;
+    });
+
+    foreach (range(1, 3) as $i) {
+        $attributes = getAttributes(new class () {
+            public $property;
+        });
+
+        expect($this->resolver->execute($attributes, $classAttributes))->toMatchArray([
+            'inputNameMapper' => new SnakeCaseMapper(),
+            'outputNameMapper' => new SnakeCaseMapper(),
+        ]);
+    }
+
+    expect($resolved)->toBe(1);
+});
