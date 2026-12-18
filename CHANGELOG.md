@@ -2,6 +2,210 @@
 
 All notable changes to `laravel-data` will be documented in this file.
 
+## 4.24.0 - 2026-12-18
+
+A big release for the end of the year with validation scenarios, `withResponseStatus()`, readonly property support and a Laravel Boost skill, plus a long round of validation, mapping and wrapping fixes (several of them change behaviour, so check the notes below before upgrading).
+
+### Add validation scenarios (#1237)
+
+A validation rule on a data object applied to every action, so one `UserData` could not require a password on store but not on update. You can now wrap rules in `#[RulesWhenScenario]`, and they only apply when that scenario is active. A scenario is a string or an enum. It reaches nested data and collections, and `rules(ValidationContext $context)` and rule inferrers can read it through `$context->scenario`.
+
+```php
+class UserData extends Data
+{
+    public function __construct(
+        public string $name,
+        #[RulesWhenScenario('store', new Required(), new Min(8))]
+        public Optional|string $password,
+    ) {}
+}
+
+UserData::factory()->withScenario('store')->from($request);
+
+// or in a controller (Laravel 13.15 or higher)
+public function store(#[DataScenario('store')] UserData $data) {}
+```
+A property with a default value is still skipped when it is missing from the payload, so use `Optional` for fields that are required in some scenarios. One behaviour change: creating a validated data object no longer calls the static `validate()` method on your data class. If you override `validate()`, that override now only runs when you call it directly. Read more in the new [scenarios docs](https://spatie.be/docs/laravel-data/v4/validation/scenarios).
+
+Thanks @CWAscend for the original idea in #1149.
+
+### Add chainable `withResponseStatus` method (#1200)
+
+A data object returned from a controller always got a 201 for POST requests and a 200 otherwise. Any other status code meant turning it into a response yourself. You can now set the status code on the data object or collection:
+
+```php
+return SongData::from($song)->withResponseStatus(202);
+```
+Thanks @raphaelbcunha.
+
+### Add support to deserialize readonly properties (#1197)
+
+A `readonly` property that was not promoted in the constructor was skipped during creation. Creating the object worked, but reading the property threw "must not be accessed before initialization". These properties are now filled from the payload. When the constructor already set a value, that value is kept.
+
+```php
+class SongData extends Data
+{
+    public readonly string $title;
+}
+
+SongData::from(['title' => 'Never gonna give you up'])->title; // works now
+```
+Thanks @agustingomes.
+
+### Add Laravel Boost guideline and skill (#1190)
+
+The package now ships a Laravel Boost guideline and a `laravel-data-development` skill. Run `php artisan boost:install` and your AI agent gets pointed to a v4 reference whenever it works with data objects, instead of falling back to old APIs like `SongData::collection()`.
+
+Thanks @herovish143.
+
+### Restore support for PHP 8.2 and 8.3 and Laravel 10 to 12 (#1236)
+
+This release requires PHP 8.2 or higher and supports Laravel 10, 11, 12 and 13. Compared to 4.23.1, PHP 8.1 is no longer supported, since it no longer gets security fixes. The Laravel minimums are now 10.48.29, 11.44.1 and 12.1.1, because the fix for dots in collection keys (#1206) needs the dot placeholder these releases share across validators. On an older setup, Composer keeps you on 4.23.1.
+
+The test suite now also runs on PHP 8.5 and 8.6 with Pest 5 (#1224). Thanks @freekmurze and @rubenvanassche.
+
+### Ignore original names for validated mapped input (#1192)
+
+Validated creation could be bypassed by sending a value under a property's PHP name instead of its mapped input name. Rules only ran on the mapped name, but the PHP name was still used as a fallback when the object was filled (#1019). After validation, the PHP name is now dropped whenever nothing exists at the mapped path. This also covers nested data, data collections and literal dotted keys.
+
+```php
+class PageData extends Data
+{
+    public function __construct(
+        #[MapInputName('page.size'), Between(1, 200)]
+        public int $size = 10,
+    ) {}
+}
+
+PageData::validateAndCreate(['size' => 300])->size; // before: 300, now: 10
+```
+This is a behaviour change. A client that sends an optional mapped property under its PHP name (for example camelCase keys to a class with `SnakeCaseMapper`) now sees that value ignored. Unvalidated `from()` calls keep the fallback. Injected values with a dotted mapped name, like `#[MapInputName('song.id')]`, are now written to their nested path and validated too.
+
+Thanks @ibobgunardi, and @gsmeira for testing the nested cases.
+
+### Allow multiple conditional requiring rules (#1191)
+
+A property could only keep one requiring rule. Combining `#[RequiredUnless(...)]` with `#[RequiredWith(...)]` silently dropped the first one (#647). Rules of the same kind now stack, and an attribute rule only replaces the rule laravel-data inferred itself.
+
+```php
+#[RequiredUnless('requires_a', false), RequiredWith('b')]
+public string $a;
+
+// before: ['string', 'required_with:b']
+// now:    ['string', 'required_unless:requires_a,false', 'required_with:b']
+```
+If you wrote a custom rule inferrer, check it. `PropertyRules::add()` no longer replaces a rule of the same class, so call `removeType()` first when you want to replace one (also `removeType(Required::class)` before adding a conditional requiring rule). The new `remove()` method removes specific rule instances.
+
+Thanks @ibobgunardi.
+
+### Allow bool values in `RequiredIf`, `RequiredUnless`, `ProhibitedIf` and `ProhibitedUnless` (#1235)
+
+These attributes did not accept `bool` values. PHP cast `false` to an empty string, so `#[RequiredUnless('is_required', false)]` became `required_unless:is_required,` and the field was always required. They now accept `int`, `float` and `bool`, like `ExcludeIf` and `AcceptedIf` already did.
+
+`true` now renders as `true` instead of `1`. If the referenced field has no `boolean` rule (for example a `string` property that receives `'1'` from a form), write `RequiredIf('terms', '1')` to keep the old behaviour. Thanks @rubenvanassche.
+
+### Escape dots in keyed collection array keys before building validation paths (#1206)
+
+A keyed collection with a dot in an array key, like `'en.greeting'`, failed validation with a wrong "required" error, and values below such a key were not validated at all when the class had a `rules()` method (#1198). Dots in collection keys are now escaped in the generated rules, and error messages keep the original key names. Collections no longer use `Rule::forEach`, so `getValidationRules()` returns one rule key per item instead of `NestedRules`.
+
+Laravel cannot express a collection key that contains `*` or ends with a backslash, so items with such a key now always fail validation instead of slipping through unchecked:
+
+```php
+AlbumData::validate(['songs' => ['side*a' => [...]]]);
+// 'songs.side*a' => ['The songs.side*a key must not contain an asterisk or end with a backslash.']
+```
+Thanks @cativo23, and @lazerg for the same initial fix in #1199.
+
+### Validate unresolved property-morphable data and non-array nested payloads (#1230)
+
+Invalid input for an abstract property-morphable data class crashed with a `TypeError` or `CannotCreateAbstractClass` instead of failing validation. This happened with a discriminator sent as an array, a non-numeric string for an int-backed enum, a nested morphable property sent as a string, or an unknown discriminator. All of these now return a normal validation error (#1229), and your class's own messages and `authorize()` apply.
+
+Without validation, casts now run before the morph check, so `from(['variant' => 'c'])` with an enum discriminator throws `CannotCastEnum` instead of `CannotCreateAbstractClass`. The docs now also explain that validation does not support union types like `SongData|int`.
+
+Thanks @hemreduru, and @alexrififi for the discriminator fix in #1210.
+
+### Let class level name mappers take precedence over the configured default (#1213)
+
+A mapping attribute on the class, like `#[MapOutputName(CamelCaseMapper::class)]`, was ignored whenever `name_mapping_strategy` was set in the config. laravel-typescript-transformer did use it, so the generated types and the real payload had different keys (#1211). The order is now: attribute on the property, then attribute on the class, then the config default.
+
+If you combine a class mapping attribute with a configured strategy, your output and validation keys change with this release. Rebuild cached structures with `php artisan data:cache-structures`. Thanks @evan-burrell.
+
+### Fix wrapping nested data collections (#1208)
+
+Since 4.3.0, a `DataCollection` property inside a nested object (for example an item of a root collection) was no longer wrapped in a response, and a custom `->wrap()` key on it was ignored (#1209). Nested data collections are wrapped again, as the docs describe and as they were up to 4.2.
+
+If you use a wrap key and started on 4.3 or later, check your API clients: `songs` changes from `[...]` to `{"data": [...]}`. Thanks @romalytvynenko.
+
+### Fix creating data from nested data followed by a model (#1233)
+
+Since 4.16.0, passing nested data followed by a model to `from()` lost the model's attributes. `CustomerData::from(['address' => [...]], $user)` threw "Parameters missing: name", or silently left properties like `phone` as `null`. The creation context now switches back to the parent class after building nested data, so the last payload wins for every property again. Custom casts that read `$context->dataClass` also see the correct class again (#1103).
+
+Thanks @skybleak333.
+
+### Fix nested request partials when the property name is mapped (#1232)
+
+`?include=main_artist` worked for a property with a mapped output name, but `?include=main_artist.birth_place` returned a 500 saying the field `main_artist` did not exist. Nested segments are now mapped back to the property name too, for `include`, `exclude`, `only` and `except`. This brings back the v3 behaviour (#387).
+
+Thanks @skybleak333.
+
+### Use the running constructor's defaults for properties promoted in a parent (#1202)
+
+A child data class that redeclared a parent's promoted property as a plain constructor parameter with a default lost that default, so validation marked the property as required. Since 4.22.0 this also hit `bool` properties (#1188). The default is now read from the constructor that actually runs.
+
+```php
+abstract class BaseData extends Data
+{
+    public function __construct(public bool $flag = true) {}
+}
+
+class ChildData extends BaseData
+{
+    public function __construct(bool $flag = true)
+    {
+        parent::__construct($flag);
+    }
+}
+
+ChildData::validate([]); // no longer fails with "The flag field is required."
+```
+Thanks @Bosun18, and @bentleyo for the report and the first version in #1189.
+
+### Handle missing data properties in Livewire snapshots (#1207)
+
+A Livewire component crashed with `Undefined array key` when the browser's snapshot was missing a data property, for example after a deploy added a property while the old page was still open. The same happened for `Optional` and `#[Hidden]` properties. Missing properties are now skipped and get their default value, `Optional` or `null`. Hidden properties are never sent to the browser, so they also come back as their default after a round trip.
+
+Thanks @mrtimp.
+
+### Fix VarDumper casters and several small type issues (#1203)
+
+`dump()` and `dd()` showed a data object's properties wrapped in a stray `items` key, because the collection caster overwrote the data object caster. Data objects now dump as their properties, and collections keep their `items`.
+
+Assigning a data object of another class to a `DataCollection` (`$collection[] = $otherData`) used to store it unchanged. It is now converted with the collection's `from()`, like the constructor does, and throws `CannotCreateData` when that fails. `PropertyRules::prepend()` now also accepts several rules at once. Thanks @alexqem.
+
+### What's Changed
+
+* Add Laravel Boost guideline and skill by @herovish143 in https://github.com/spatie/laravel-data/pull/1190
+* Allow multiple conditional requiring rules by @ibobgunardi in https://github.com/spatie/laravel-data/pull/1191
+* Ignore original names for validated mapped input by @ibobgunardi in https://github.com/spatie/laravel-data/pull/1192
+* Add support to deserialize readonly properties by @agustingomes in https://github.com/spatie/laravel-data/pull/1197
+* Add chainable withResponseStatus method by @raphaelbcunha in https://github.com/spatie/laravel-data/pull/1200
+* Use the running constructor's defaults for properties promoted in a parent by @Bosun18 in https://github.com/spatie/laravel-data/pull/1202
+* Fix VarDumper casters and several small type issues by @alexqem in https://github.com/spatie/laravel-data/pull/1203
+* fix: escape dots in keyed collection array keys before building validation paths by @cativo23 in https://github.com/spatie/laravel-data/pull/1206
+* Handle missing data properties in Livewire snapshots by @mrtimp in https://github.com/spatie/laravel-data/pull/1207
+* Fix wrapping nested data collections by @romalytvynenko in https://github.com/spatie/laravel-data/pull/1208
+* Let class level name mappers take precedence over the configured default by @evan-burrell in https://github.com/spatie/laravel-data/pull/1213
+* Test PHP 8.5 and 8.6 with the current Pest stack by @freekmurze in https://github.com/spatie/laravel-data/pull/1224
+* Validate unresolved property-morphable data and non-array nested payloads by @hemreduru in https://github.com/spatie/laravel-data/pull/1230
+* Fix nested request partials when the property name is mapped by @skybleak333 in https://github.com/spatie/laravel-data/pull/1232
+* Fix creating data from nested data followed by a model by @skybleak333 in https://github.com/spatie/laravel-data/pull/1233
+* Fix PHPStan errors after PHPStan 2.4 update by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1234
+* Allow bool values in RequiredIf, RequiredUnless, ProhibitedIf and ProhibitedUnless by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1235
+* Restore support for PHP 8.2 and 8.3 and Laravel 10 to 12 by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1236
+* Add validation scenarios by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1237
+
+**Full Changelog**: https://github.com/spatie/laravel-data/compare/4.23.1...4.24.0
+
 ## 4.23.1 - 2026-10-26
 
 A new `allowedClasses` option for `UnserializeCast`, and a round of PHPStan fixes.
@@ -96,7 +300,7 @@ Digit-count rules (`Digits`, `MinDigits`, `MaxDigits`, `DigitsBetween`) and `Pas
 ### What's Changed
 
 * Add support for custom validation messages and attributes when using property morphable by @bentleyo in https://github.com/spatie/laravel-data/pull/1055
-* [feat] Add database constraints for validation annotations by @Klaas058 in https://github.com/spatie/laravel-data/pull/1085
+* \[feat\] Add database constraints for validation annotations by @Klaas058 in https://github.com/spatie/laravel-data/pull/1085
 * Revert validateAndCreate change that broke prepareForPipeline by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1175
 * Inline data specific rules and fix wildcard collection rule overrides by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1176
 * Add required validation rule to bool properties by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1177
@@ -109,7 +313,7 @@ Digit-count rules (`Digits`, `MinDigits`, `MaxDigits`, `DigitsBetween`) and `Pas
 
 ### What's Changed
 
-* Bump dependabot/fetch-metadata from 2.5.0 to 3.0.0 by @dependabot[bot] in https://github.com/spatie/laravel-data/pull/1167
+* Bump dependabot/fetch-metadata from 2.5.0 to 3.0.0 by @dependabot\[bot\] in https://github.com/spatie/laravel-data/pull/1167
 * fix: truncate nanoseconds for dates with timezone offsets by @ralphjsmit in https://github.com/spatie/laravel-data/pull/1160
 * Fix NormalizedModel not resolving non-snake-cased model attributes by @isaackaara in https://github.com/spatie/laravel-data/pull/1159
 * fix(EmptyDataResolver): allow null overwrites by @vaishnavyogesh in https://github.com/spatie/laravel-data/pull/1161
@@ -142,7 +346,7 @@ Digit-count rules (`Digits`, `MinDigits`, `MaxDigits`, `DigitsBetween`) and `Pas
 
 ### What's Changed
 
-* [fix] DataMorphClassResolver: skip default value applying if morph property was resolved by @litvintroll in https://github.com/spatie/laravel-data/pull/1101
+* \[fix\] DataMorphClassResolver: skip default value applying if morph property was resolved by @litvintroll in https://github.com/spatie/laravel-data/pull/1101
 * Fix dependency issue by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1136
 
 **Full Changelog**: https://github.com/spatie/laravel-data/compare/4.18.0...4.19.0
@@ -155,13 +359,13 @@ Digit-count rules (`Digits`, `MinDigits`, `MaxDigits`, `DigitsBetween`) and `Pas
 * Improve validate performance by @cyppe in https://github.com/spatie/laravel-data/pull/1043
 * can get the data class for a data collection by annotation with unicode characters by @it4need in https://github.com/spatie/laravel-data/pull/1048
 * Allow re-encrypting attributes when app uses previous keys by @JaZo in https://github.com/spatie/laravel-data/pull/1049
-* [feat] Added group to Inertia defer by @giusepetroso in https://github.com/spatie/laravel-data/pull/1056
+* \[feat\] Added group to Inertia defer by @giusepetroso in https://github.com/spatie/laravel-data/pull/1056
 * Add KebabCaseMapper by @hrsa in https://github.com/spatie/laravel-data/pull/1060
 * feat: support BackedEnum to BackedEnum casting in EnumCast by @gigerIT in https://github.com/spatie/laravel-data/pull/1067
 * feat(validation): add protocol support to Url attribute by @wouter90 in https://github.com/spatie/laravel-data/pull/1068
 * Fix TransformableData docblocks by @cosmastech in https://github.com/spatie/laravel-data/pull/1069
-* Bump actions/checkout from 4 to 5 by @dependabot[bot] in https://github.com/spatie/laravel-data/pull/1074
-* Bump stefanzweifel/git-auto-commit-action from 6 to 7 by @dependabot[bot] in https://github.com/spatie/laravel-data/pull/1093
+* Bump actions/checkout from 4 to 5 by @dependabot\[bot\] in https://github.com/spatie/laravel-data/pull/1074
+* Bump stefanzweifel/git-auto-commit-action from 6 to 7 by @dependabot\[bot\] in https://github.com/spatie/laravel-data/pull/1093
 * FIX Inconsistency between documentation and PHPDoc for rules()  by @davidoskay in https://github.com/spatie/laravel-data/pull/1075
 * BuiltinTypeCast true and false strings to bool by @Chemaclass in https://github.com/spatie/laravel-data/pull/1092
 * fix: clone transformation context instead of creating a new one by @iamrgroot in https://github.com/spatie/laravel-data/pull/1091
@@ -556,7 +760,7 @@ It has been a fews weeks, a mostly bugfix release with one new feature, enjoy!
 - Fix consistency of After, AfterOrEqual, Before, BeforeOrEquals rules
 - Fix creation context issue (#749)
 - Fix an performance issue where when creating a data object from models, the attributes were always called
-- Add a #[LoadRelation] attribute which allows loading model relations when creating data objects on the fly
+- Add a #\[LoadRelation\] attribute which allows loading model relations when creating data objects on the fly
 
 **Full Changelog**: https://github.com/spatie/laravel-data/compare/4.5.1...4.6.0
 
