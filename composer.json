@@ -50,7 +50,8 @@
     },
     "autoload-dev" : {
         "psr-4" : {
-            "Spatie\\LaravelData\\Tests\\" : "tests/"
+            "Spatie\\LaravelData\\Tests\\" : "tests/",
+            "Spatie\\LaravelData\\Benchmarks\\" : "benchmarks/"
         }
     },
     "scripts" : {
@@ -59,8 +60,18 @@
         "test" : "./vendor/bin/pest --no-coverage",
         "test-coverage" : "vendor/bin/pest --coverage-html coverage",
         "format" : "vendor/bin/php-cs-fixer fix --allow-risky=yes",
-        "benchmark" : "vendor/bin/phpbench run --filter=DataBench",
-        "profile" : "vendor/bin/phpbench xdebug:profile --filter=DataProfileBench"
+        "benchmark" : [
+            "Composer\\Config::disableProcessTimeout",
+            "vendor/bin/phpbench run --group=suite --report=overview"
+        ],
+        "benchmark-compare" : [
+            "Composer\\Config::disableProcessTimeout",
+            "@php benchmarks/compare.php"
+        ],
+        "profile" : [
+            "Composer\\Config::disableProcessTimeout",
+            "vendor/bin/phpbench xdebug:profile --group=profile"
+        ]
     },
     "config" : {
         "sort-packages" : true,
