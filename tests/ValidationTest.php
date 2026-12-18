@@ -24,7 +24,6 @@ use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 use function PHPUnit\Framework\assertFalse;
 
-use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Attributes\DataScenario;
 use Spatie\LaravelData\Attributes\MapInputName;
 use Spatie\LaravelData\Attributes\MapName;
@@ -63,6 +62,7 @@ use Spatie\LaravelData\Support\Validation\Constraints\WhereNotConstraint;
 use Spatie\LaravelData\Support\Validation\Constraints\WhereNotInConstraint;
 use Spatie\LaravelData\Support\Validation\Constraints\WhereNotNullConstraint;
 use Spatie\LaravelData\Support\Validation\Constraints\WhereNullConstraint;
+use Spatie\LaravelData\Support\Validation\EnsureSupportedCollectionKey;
 use Spatie\LaravelData\Support\Validation\References\AuthenticatedUserReference;
 use Spatie\LaravelData\Support\Validation\References\ContainerReference;
 use Spatie\LaravelData\Support\Validation\References\FieldReference;
@@ -82,7 +82,6 @@ use Spatie\LaravelData\Tests\Fakes\MultiData;
 use Spatie\LaravelData\Tests\Fakes\NestedData;
 use Spatie\LaravelData\Tests\Fakes\NestedNullableData;
 use Spatie\LaravelData\Tests\Fakes\SimpleData;
-use Spatie\LaravelData\Tests\Fakes\SimpleDataWithExplicitValidationRuleAttributeData;
 use Spatie\LaravelData\Tests\Fakes\SimpleDataWithOverwrittenRules;
 use Spatie\LaravelData\Tests\Fakes\Support\FakeInjectable;
 use Spatie\LaravelData\Tests\Fakes\ValidationAttributes\PassThroughCustomValidationAttribute;
@@ -370,7 +369,8 @@ it('will take care of mapping', function () {
         ]);
 
     DataValidationAsserter::for(new class () extends Data {
-        #[DataCollectionOf(SimpleData::class), MapName('some_property')]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
+        #[MapName('some_property')]
         public DataCollection $property;
     })
         ->assertOk(['some_property' => [['string' => 'hi']]])
@@ -450,7 +450,7 @@ it('will not use original property names for mapped properties in nested data du
     $dataClass = new class () extends Data {
         public ?TestValidationDataWithOptionalMappedProperty $nested = null;
 
-        #[DataCollectionOf(TestValidationDataWithOptionalMappedProperty::class)]
+        /** @var array<\Spatie\LaravelData\Tests\TestValidationDataWithOptionalMappedProperty> */
         public array $collection = [];
     };
 
@@ -504,7 +504,8 @@ it('can disable validation', function () {
         #[WithoutValidation]
         public string $property;
 
-        #[DataCollectionOf(SimpleData::class), WithoutValidation]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
+        #[WithoutValidation]
         public DataCollection $collection;
 
         #[WithoutValidation]
@@ -740,7 +741,7 @@ test('can use a reference to another field in nested data', function () {
 
 test('can use a reference to another field in a collection', function () {
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(DataWithReferenceFieldValidationAttribute::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\DataWithReferenceFieldValidationAttribute> */
         public DataCollection $collection;
     };
 
@@ -774,7 +775,7 @@ test('can use a reference to another field in a collection with nested data', fu
     }
 
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(TestValidationDataWithCollectionNestedDataWithFieldReference::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\TestValidationDataWithCollectionNestedDataWithFieldReference> */
         public DataCollection $collection;
     };
 
@@ -840,7 +841,7 @@ it('can reference to the root validated object in nested data', function () {
 
 it('will validate a collection', function () {
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
         public DataCollection $collection;
     };
 
@@ -874,7 +875,7 @@ it('will validate a collection', function () {
 it('will validate collection with explicit require', function () {
     $dataClass = new class () extends Data {
         #[Required]
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
         public DataCollection $collection;
     };
 
@@ -907,7 +908,7 @@ it('will validate collection with explicit require', function () {
 
 it('will validate a collection with extra attributes', function () {
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(SimpleDataWithExplicitValidationRuleAttributeData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleDataWithExplicitValidationRuleAttributeData> */
         #[Min(2)]
         public DataCollection $collection;
     };
@@ -939,7 +940,7 @@ it('will validate a collection with extra attributes', function () {
 
 it('will validate a nullable collection', function () {
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData>|null */
         public ?DataCollection $collection;
     };
 
@@ -970,7 +971,7 @@ it('will validate a nullable collection', function () {
 
 it('will validate an optional collection', function () {
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var Optional|DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
         public Optional|DataCollection $collection;
     };
 
@@ -1002,7 +1003,7 @@ it('will validate an optional collection', function () {
 
 it('can overwrite collection class rules', function () {
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
         public DataCollection $collection;
 
         public static function rules(): array
@@ -1049,7 +1050,7 @@ it('can overwrite collection class rules', function () {
 it('can overwrite collection item rules with wildcard rules', function () {
     // https://github.com/spatie/laravel-data/issues/1121
     $dataClass = new class () extends Data {
-        /** @var array<SimpleData> */
+        /** @var array<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
         public array $years;
 
         public static function rules(): array
@@ -1063,7 +1064,10 @@ it('can overwrite collection item rules with wildcard rules', function () {
 
     DataValidationAsserter::for($dataClass)
         ->assertOk(['years' => ['2025']])
-        ->assertErrors(['years' => ['not-a-year']])
+        ->assertOk(['years' => ['a*b' => '2025']])
+        ->assertErrors(['years' => ['not-a-year']], [
+            'years.0' => ['The years.0 field must match the format Y.'],
+        ])
         ->assertRules([
             'years' => ['required', 'array'],
         ], payload: [])
@@ -1073,6 +1077,149 @@ it('can overwrite collection item rules with wildcard rules', function () {
         ], payload: [
             'years' => ['2025'],
         ]);
+});
+
+it('merges wildcard rules of the parent with the rules of data collection items', function () {
+    $dataClass = new #[MergeValidationRules] class () extends Data {
+        /** @var array<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
+        public array $collection;
+
+        public static function rules(): array
+        {
+            return [
+                'collection.*' => ['array', 'min:2'],
+            ];
+        }
+    };
+
+    DataValidationAsserter::for($dataClass)
+        ->assertErrors([
+            'collection' => [
+                ['string' => null],
+            ],
+        ], [
+            'collection.0.string' => ['The collection.0.string field is required.'],
+            'collection.0' => ['The collection.0 field must have at least 2 items.'],
+        ])
+        ->assertRules([
+            'collection' => ['present', 'array'],
+            'collection.0.string' => ['required', 'string'],
+            'collection.0' => ['array', 'min:2'],
+        ], [
+            'collection' => [
+                ['string' => null],
+            ],
+        ]);
+});
+
+it('replaces the rules of data collection items with wildcard rules of a higher class', function () {
+    class TestValidationWildcardOverrideNestedData extends Data
+    {
+        /** @var array<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
+        public array $items;
+    }
+
+    $nestedDataClass = new class () extends Data {
+        public TestValidationWildcardOverrideNestedData $nested;
+
+        public static function rules(): array
+        {
+            return [
+                'nested.items.*' => ['string'],
+            ];
+        }
+    };
+
+    DataValidationAsserter::for($nestedDataClass)
+        ->assertOk(['nested' => ['items' => ['a', 'b']]])
+        ->assertErrors(['nested' => ['items' => ['a', 1]]], [
+            'nested.items.1' => ['The nested.items.1 field must be a string.'],
+        ])
+        ->assertRules([
+            'nested' => ['required', 'array'],
+            'nested.items' => ['present', 'array'],
+            'nested.items.0' => ['string'],
+            'nested.items.1' => ['string'],
+        ], [
+            'nested' => ['items' => ['a', 'b']],
+        ]);
+
+    $collectionDataClass = new class () extends Data {
+        /** @var array<\Spatie\LaravelData\Tests\TestValidationWildcardOverrideNestedData> */
+        public array $collection;
+
+        public static function rules(): array
+        {
+            return [
+                'collection.*.items.*' => ['string'],
+            ];
+        }
+    };
+
+    DataValidationAsserter::for($collectionDataClass)
+        ->assertOk(['collection' => [['items' => ['a', 'b']], ['items' => ['c']]]])
+        ->assertErrors(['collection' => [['items' => ['a', 'b']], ['items' => [1]]]], [
+            'collection.1.items.0' => ['The collection.1.items.0 field must be a string.'],
+        ])
+        ->assertRules([
+            'collection' => ['present', 'array'],
+            'collection.0.items' => ['present', 'array'],
+            'collection.1.items' => ['present', 'array'],
+            'collection.0.items.0' => ['string'],
+            'collection.0.items.1' => ['string'],
+            'collection.1.items.0' => ['string'],
+        ], [
+            'collection' => [['items' => ['a', 'b']], ['items' => ['c']]],
+        ]);
+});
+
+it('rejects collection items with a key that cannot be written as a rule', function (string $key) {
+    $dataClass = new class () extends Data {
+        /** @var array<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
+        public array $collection;
+    };
+
+    $errors = ["collection.{$key}" => ["The collection.{$key} key must not contain an asterisk or end with a backslash."]];
+
+    DataValidationAsserter::for($dataClass)
+        ->assertOk(['collection' => ['a\\b' => ['string' => 'Hello World']]])
+        ->assertErrors(['collection' => [$key => ['string' => 'Hello World'], 'other' => ['string' => 'Hello World']]], $errors)
+        ->assertErrors(['collection' => [$key => '']], $errors);
+
+    $rules = $dataClass::getValidationRules([
+        'collection' => [$key => ['string' => 'Hello World'], 'other' => ['string' => 'Hello World']],
+    ]);
+
+    expect($rules)->toEqual([
+        'collection' => ['present', 'array'],
+        'collection.*' => [new EnsureSupportedCollectionKey()],
+        'collection.other.string' => ['required', 'string'],
+    ]);
+})->with(['a*b', '*', 'a\\']);
+
+it('keeps rejecting unsupported collection keys when the rules of the collection are overwritten', function () {
+    $dataClass = new class () extends Data {
+        /** @var array<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
+        public array $collection;
+
+        public static function rules(): array
+        {
+            return [
+                'collection' => ['array', 'min:1'],
+            ];
+        }
+    };
+
+    DataValidationAsserter::for($dataClass)
+        ->assertOk(['collection' => ['a' => ['string' => 'Hello World']]])
+        ->assertErrors(['collection' => ['a*b' => ['string' => 123]]], [
+            'collection.a*b' => ['The collection.a*b key must not contain an asterisk or end with a backslash.'],
+        ]);
+
+    expect($dataClass::getValidationRules(['collection' => ['a*b' => ['string' => 123]]]))->toEqual([
+        'collection' => ['array', 'min:1'],
+        'collection.*' => [new EnsureSupportedCollectionKey()],
+    ]);
 });
 
 /**
@@ -1086,7 +1233,7 @@ it('can nest data in collections', function () {
     }
 
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(CollectionClassA::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\CollectionClassA> */
         public DataCollection $collection;
     };
 
@@ -1113,7 +1260,7 @@ it('can nest nullable data in collections', function () {
     }
 
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(CollectionClassTable::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\CollectionClassTable> */
         public DataCollection $collection;
     };
 
@@ -1151,7 +1298,7 @@ it('can nest optional data in collections', function () {
     }
 
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(CollectionClassC::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\CollectionClassC> */
         public DataCollection $collection;
     };
 
@@ -1186,7 +1333,7 @@ it('can nest optional data in collections', function () {
 
 it('can nest data in collections using relative rule generation', function () {
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(DummyDataWithContextOverwrittenValidationRules::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\DummyDataWithContextOverwrittenValidationRules> */
         public DataCollection $collection;
     };
 
@@ -1227,11 +1374,11 @@ it('can nest data in collections using relative rule generation', function () {
 it('supports required without validation for optional collections', function () {
     $dataClass = new class () extends Data {
         #[RequiredWithout('someOtherData')]
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData>|Optional */
         public DataCollection|Optional $someData;
 
         #[RequiredWithout('someData')]
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData>|Optional */
         public DataCollection|Optional $someOtherData;
     };
 
@@ -1264,11 +1411,11 @@ it('supports required without validation for optional collections', function () 
 it('supports required without validation for nullable collections', function () {
     $dataClass = new class () extends Data {
         #[RequiredWithout('someOtherData')]
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData>|null */
         public ?DataCollection $someData;
 
         #[RequiredWithout('someData')]
-        #[DataCollectionOf(SimpleData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\Fakes\SimpleData>|null */
         public ?DataCollection $someOtherData;
     };
 
@@ -1297,7 +1444,7 @@ it('can nest data in classes inside collections using relative rule generation',
     }
 
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(CollectionClassK::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\CollectionClassK> */
         public DataCollection $collection;
     };
 
@@ -1357,7 +1504,8 @@ it('can nest data in deep collections using relative rule generation', function 
         #[Required]
         public bool $validate_as_email;
 
-        #[DataCollectionOf(ValidationTestDeepNestedDataWithContextOverwrittenRules::class), Required]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\ValidationTestDeepNestedDataWithContextOverwrittenRules> */
+        #[Required]
         public DataCollection $items;
 
         public static function rules(ValidationContext $context): array
@@ -1369,7 +1517,7 @@ it('can nest data in deep collections using relative rule generation', function 
     }
 
     $dataClass = new class () extends Data {
-        #[DataCollectionOf(ValidationTestNestedDataWithContextOverwrittenRules::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\ValidationTestNestedDataWithContextOverwrittenRules> */
         public DataCollection $collection;
     };
 
@@ -1518,7 +1666,7 @@ it('correctly_injects_context_in_the_rules_method', function () {
 
         public NestedClassK $nested;
 
-        #[DataCollectionOf(NestedClassL::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\NestedClassL> */
         public DataCollection $collection;
 
         public static function rules(ValidationContext $context): array
@@ -1541,7 +1689,7 @@ it('correctly_injects_context_in_the_rules_method', function () {
 
         public NestedClassJ $data;
 
-        #[DataCollectionOf(NestedClassM::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\NestedClassM> */
         public DataCollection $collection;
 
         public static function rules(ValidationContext $context): array
@@ -2208,7 +2356,7 @@ it('can manually set messages in collections', function () {
     }
 
     DataValidationAsserter::for(new class () extends Data {
-        #[DataCollectionOf(TestCollectionValidationMessagesDataA::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\TestCollectionValidationMessagesDataA> */
         public DataCollection $collection;
     })
         ->assertMessages(
@@ -2243,7 +2391,7 @@ it('can manually set messages in collections', function () {
     }
 
     DataValidationAsserter::for(new class () extends Data {
-        #[DataCollectionOf(TestCollectionValidationMessagesDataB::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\TestCollectionValidationMessagesDataB> */
         public DataCollection $collection;
     })
         ->assertMessages(
@@ -2278,7 +2426,7 @@ it('can manually set messages in collections', function () {
     }
 
     DataValidationAsserter::for(new class () extends Data {
-        #[DataCollectionOf(TestCollectionValidationMessagesDataC::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\TestCollectionValidationMessagesDataC> */
         public DataCollection $collection;
     })
         ->assertMessages(
@@ -2316,12 +2464,12 @@ it('can manually set messages in double nested collections (yeah this failed onc
 
     class TestDoubleNestedCollectionValidationMessagesInitialDataA extends Data
     {
-        #[DataCollectionOf(TestDoubleNestedCollectionValidationMessagesDataA::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\TestDoubleNestedCollectionValidationMessagesDataA> */
         public DataCollection $nestedCollection;
     }
 
     DataValidationAsserter::for(new class () extends Data {
-        #[DataCollectionOf(TestDoubleNestedCollectionValidationMessagesInitialDataA::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\TestDoubleNestedCollectionValidationMessagesInitialDataA> */
         public DataCollection $collection;
     })
         ->assertMessages(
@@ -2432,7 +2580,7 @@ it('can manually set collected validation attributes ', function () {
     }
 
     $data = new class () extends Data {
-        #[DataCollectionOf(TestCollectedValidationAttributesData::class)]
+        /** @var DataCollection<\Spatie\LaravelData\Tests\TestCollectedValidationAttributesData> */
         public DataCollection $collection;
     };
 
@@ -2654,7 +2802,6 @@ it('can the validation rules for a data object', function () {
         'nested.string' => ['required', 'string'],
     ]);
 });
-
 
 it('can apply custom rules onto array properties', function () {
     $dataClass = new class () extends Data {
@@ -3608,7 +3755,7 @@ describe('scenarios', function () {
         $parentClass = new class () extends Data {
             public TestValidationScenarioNestedData $user;
 
-            #[DataCollectionOf(TestValidationScenarioNestedData::class)]
+            /** @var array<\Spatie\LaravelData\Tests\TestValidationScenarioNestedData> */
             public array $users;
         };
 
@@ -3660,7 +3807,7 @@ describe('scenarios', function () {
         }
 
         $dataClass = new class () extends Data {
-            #[DataCollectionOf(TestValidationScenarioItemData::class)]
+            /** @var array<\Spatie\LaravelData\Tests\TestValidationScenarioItemData> */
             public array $items;
 
             public static function rules(): array
@@ -3781,4 +3928,289 @@ it('uses the child constructor to decide if a property promoted in a parent cons
         ->assertErrors([], [
             'string' => ['The string field is required.'],
         ]);
+});
+
+describe('keyed collections with dots in the keys', function () {
+    it('can validate a keyed collection with dots in the keys', function () {
+        class TestValidationDottedKeyCollectionData extends Data
+        {
+            /** @var array<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
+            public array $translations;
+        }
+
+        DataValidationAsserter::for(TestValidationDottedKeyCollectionData::class)
+            ->assertOk([
+                'translations' => [
+                    'en.greeting' => ['string' => 'hello'],
+                    'plain' => ['string' => 'hello'],
+                ],
+            ])
+            ->assertErrors([
+                'translations' => [
+                    'en.greeting' => ['string' => null],
+                    'nl.greeting' => 'not an array',
+                ],
+            ], [
+                'translations.en.greeting.string' => ['The translations.en.greeting.string field is required.'],
+                'translations.nl.greeting' => ['The translations.nl.greeting field must be an array.'],
+            ])
+            ->assertRules([
+                'translations' => ['present', 'array'],
+                'translations.en\.greeting.string' => ['required', 'string'],
+            ], [
+                'translations' => ['en.greeting' => ['string' => 'hello']],
+            ]);
+
+        $data = TestValidationDottedKeyCollectionData::validateAndCreate([
+            'translations' => ['en.greeting' => ['string' => 'hello']],
+        ]);
+
+        expect($data->translations)->toEqual(['en.greeting' => new SimpleData('hello')]);
+    });
+
+    it('validates values nested below a key with dots', function () {
+        class TestValidationDottedKeyItemData extends Data
+        {
+            public function __construct(
+                /** @var array<\Spatie\LaravelData\Tests\Fakes\SimpleData> */
+                public array $children,
+                public ?SimpleData $nullable,
+                public SimpleData|Optional $optional,
+                #[Max(3)]
+                public string $default = 'abc',
+            ) {
+            }
+        }
+
+        class TestValidationDottedKeyNestedData extends Data
+        {
+            /** @var array<\Spatie\LaravelData\Tests\TestValidationDottedKeyItemData> */
+            public array $items;
+        }
+
+        DataValidationAsserter::for(TestValidationDottedKeyNestedData::class)
+            ->assertOk([
+                'items' => [
+                    'a.b' => [
+                        'children' => ['c.d' => ['string' => 'hello']],
+                        'nullable' => ['string' => 'hello'],
+                        'optional' => ['string' => 'hello'],
+                        'default' => 'abc',
+                    ],
+                    'e.f' => [
+                        'children' => [],
+                        'nullable' => null,
+                    ],
+                ],
+            ])
+            ->assertErrors([
+                'items' => [
+                    'a.b' => [
+                        'children' => ['c.d' => ['string' => null]],
+                        'nullable' => ['string' => null],
+                        'optional' => ['string' => null],
+                        'default' => 'too long',
+                    ],
+                ],
+            ], [
+                'items.a.b.children.c.d.string' => ['The items.a.b.children.c.d.string field is required.'],
+                'items.a.b.nullable.string' => ['The items.a.b.nullable.string field is required.'],
+                'items.a.b.optional.string' => ['The items.a.b.optional.string field is required.'],
+                'items.a.b.default' => ['The items.a.b.default field must not be greater than 3 characters.'],
+            ])
+            ->assertRules([
+                'items' => ['present', 'array'],
+                'items.a\.b.children' => ['present', 'array'],
+                'items.a\.b.children.c\.d.string' => ['required', 'string'],
+                'items.a\.b.nullable' => ['nullable', 'array'],
+                'items.a\.b.nullable.string' => ['required', 'string'],
+                'items.a\.b.optional' => ['sometimes', 'array'],
+                'items.a\.b.optional.string' => ['required', 'string'],
+                'items.a\.b.default' => ['required', 'string', 'max:3'],
+                'items.e\.f.children' => ['present', 'array'],
+                'items.e\.f.nullable' => ['nullable', 'array'],
+                'items.e\.f.optional' => ['sometimes', 'array'],
+            ], [
+                'items' => [
+                    'a.b' => [
+                        'children' => ['c.d' => ['string' => 'hello']],
+                        'nullable' => ['string' => 'hello'],
+                        'optional' => ['string' => 'hello'],
+                        'default' => 'abc',
+                    ],
+                    'e.f' => [
+                        'children' => [],
+                        'nullable' => null,
+                    ],
+                ],
+            ]);
+    });
+
+    it('can use a reference to another field below a key with dots', function () {
+        class TestValidationDottedKeyReferenceData extends Data
+        {
+            /** @var array<\Spatie\LaravelData\Tests\Fakes\DataWithReferenceFieldValidationAttribute> */
+            public array $items;
+        }
+
+        DataValidationAsserter::for(TestValidationDottedKeyReferenceData::class)
+            ->assertOk([
+                'items' => ['a.b' => ['check_string' => '0']],
+            ])
+            ->assertErrors([
+                'items' => ['a.b' => ['check_string' => '1']],
+            ])
+            ->assertRules([
+                'items' => ['present', 'array'],
+                'items.a\.b.check_string' => ['required', 'boolean'],
+                'items.a\.b.string' => ['string', 'required_if:items.a\.b.check_string,true'],
+            ], [
+                'items' => ['a.b' => ['check_string' => '1']],
+            ]);
+    });
+
+    it('passes the payload below a key with dots to the rules method', function () {
+        class TestValidationDottedKeyContextItemData extends Data
+        {
+            public string $string;
+
+            public bool $strict = false;
+
+            public static function rules(ValidationContext $context): array
+            {
+                if (! ($context->payload['strict'] ?? false)) {
+                    return [];
+                }
+
+                return ['string' => ['required', 'string', 'max:2']];
+            }
+        }
+
+        class TestValidationDottedKeyContextData extends Data
+        {
+            /** @var array<\Spatie\LaravelData\Tests\TestValidationDottedKeyContextItemData> */
+            public array $items;
+        }
+
+        DataValidationAsserter::for(TestValidationDottedKeyContextData::class)
+            ->assertOk([
+                'items' => ['a.b' => ['string' => 'hello']],
+            ])
+            ->assertErrors([
+                'items' => ['a.b' => ['string' => 'hello', 'strict' => true]],
+            ], [
+                'items.a.b.string' => ['The items.a.b.string field must not be greater than 2 characters.'],
+            ])
+            ->assertRules([
+                'items' => ['present', 'array'],
+                'items.a\.b.string' => ['required', 'string', 'max:2'],
+                'items.a\.b.strict' => ['required', 'boolean'],
+                'items.c\.d.string' => ['required', 'string'],
+            ], [
+                'items' => [
+                    'a.b' => ['string' => 'hello', 'strict' => true],
+                    'c.d' => ['string' => 'hello'],
+                ],
+            ]);
+    });
+
+    it('uses the messages and attributes of property-morphable data below a key with dots', function () {
+        abstract class TestValidationDottedKeyMessagesAbstractData extends Data implements PropertyMorphableData
+        {
+            public function __construct(
+                #[PropertyForMorph]
+                public string $type,
+            ) {
+            }
+
+            public static function morph(array $properties): ?string
+            {
+                return match ($properties['type']) {
+                    'a' => TestValidationDottedKeyMessagesDataA::class,
+                    default => null,
+                };
+            }
+        }
+
+        class TestValidationDottedKeyMessagesDataA extends TestValidationDottedKeyMessagesAbstractData
+        {
+            public function __construct(
+                public string $string,
+                public string $other,
+            ) {
+                parent::__construct('a');
+            }
+
+            public static function messages(): array
+            {
+                return ['string.required' => 'A custom message'];
+            }
+
+            public static function attributes(): array
+            {
+                return ['other' => 'custom attribute'];
+            }
+        }
+
+        class TestValidationDottedKeyMessagesItemData extends Data
+        {
+            public ?TestValidationDottedKeyMessagesAbstractData $morphable;
+        }
+
+        class TestValidationDottedKeyMessagesData extends Data
+        {
+            /** @var array<\Spatie\LaravelData\Tests\TestValidationDottedKeyMessagesItemData> */
+            public array $items;
+
+            /** @var array<\Spatie\LaravelData\Tests\TestValidationDottedKeyMessagesAbstractData> */
+            public array $morphables;
+        }
+
+        DataValidationAsserter::for(TestValidationDottedKeyMessagesData::class)->assertErrors([
+            'items' => ['a.b' => ['morphable' => ['type' => 'a']]],
+            'morphables' => ['c.d' => ['type' => 'a']],
+        ], [
+            'items.a.b.morphable.string' => ['A custom message'],
+            'items.a.b.morphable.other' => ['The custom attribute field is required.'],
+            'morphables.c.d.string' => ['A custom message'],
+            'morphables.c.d.other' => ['The custom attribute field is required.'],
+        ]);
+    });
+
+    it('keeps dots in mapped names and rules as nesting below a key with dots', function () {
+        class TestValidationDottedKeyMappedItemData extends Data
+        {
+            #[MapInputName('meta.title')]
+            public string $title;
+
+            public static function rules(): array
+            {
+                return ['meta.subtitle' => ['required']];
+            }
+        }
+
+        class TestValidationDottedKeyMappedData extends Data
+        {
+            /** @var array<\Spatie\LaravelData\Tests\TestValidationDottedKeyMappedItemData> */
+            public array $items;
+        }
+
+        DataValidationAsserter::for(TestValidationDottedKeyMappedData::class)
+            ->assertOk([
+                'items' => ['a.b' => ['meta' => ['title' => 'hello', 'subtitle' => 'world']]],
+            ])
+            ->assertErrors([
+                'items' => ['a.b' => ['meta' => []]],
+            ], [
+                'items.a.b.meta.title' => ['The items.a.b.meta.title field is required.'],
+                'items.a.b.meta.subtitle' => ['The items.a.b.meta.subtitle field is required.'],
+            ])
+            ->assertRules([
+                'items' => ['present', 'array'],
+                'items.a\.b.meta.title' => ['required', 'string'],
+                'items.a\.b.meta.subtitle' => ['required'],
+            ], [
+                'items' => ['a.b' => ['meta' => ['title' => 'hello', 'subtitle' => 'world']]],
+            ]);
+    });
 });

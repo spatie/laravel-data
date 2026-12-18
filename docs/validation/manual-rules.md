@@ -210,11 +210,12 @@ The rules will be:
 
 ```php
 [
-    'title' => ['string', 'required'],
+    'title' => ['required', 'string'],
     'songs' => ['present', 'array'],
-    'songs.*.title' => ['string', 'required'],
-    'songs.*.artist' => ['string', 'nullable'],
-    'songs.*' => [NestedRules(...)],
+    'songs.0.title' => ['required'],
+    'songs.0.artist' => [Rule::requiredIf(false)],
+    'songs.1.title' => ['required'],
+    'songs.1.artist' => [Rule::requiredIf(true)],
 ]
 ```
 

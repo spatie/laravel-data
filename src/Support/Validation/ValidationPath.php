@@ -2,6 +2,7 @@
 
 namespace Spatie\LaravelData\Support\Validation;
 
+use ArrayAccess;
 use Stringable;
 
 class ValidationPath implements Stringable
@@ -22,11 +23,12 @@ class ValidationPath implements Stringable
 
     public function property(string $property): self
     {
-        $newPath = $this->path;
+        return new self([...$this->path, ...explode('.', $property)]);
+    }
 
-        $newPath[] = $property;
-
-        return new self($newPath);
+    public function key(int|string $key): self
+    {
+        return new self([...$this->path, (string) $key]);
     }
 
     public function isRoot(): bool
@@ -43,9 +45,55 @@ class ValidationPath implements Stringable
         return $this->path === $otherPath;
     }
 
-    public function get(): ?string
+    public function get(bool $escaped = true): ?string
     {
-        return implode('.', $this->path);
+        if (! $escaped) {
+            return implode('.', $this->path);
+        }
+
+        return implode('.', array_map(
+            fn (int|string $segment) => str_replace('.', '\\.', (string) $segment),
+            $this->path
+        ));
+    }
+
+    public function existsIn(array $payload): bool
+    {
+        $value = $payload;
+
+        foreach ($this->path as $segment) {
+            if (! $this->hasKey($value, $segment)) {
+                return false;
+            }
+
+            $value = $value[$segment];
+        }
+
+        return true;
+    }
+
+    public function valueIn(array $payload, mixed $default = null): mixed
+    {
+        $value = $payload;
+
+        foreach ($this->path as $segment) {
+            if (! $this->hasKey($value, $segment)) {
+                return $default;
+            }
+
+            $value = $value[$segment];
+        }
+
+        return $value;
+    }
+
+    protected function hasKey(mixed $value, int|string $key): bool
+    {
+        return match (true) {
+            is_array($value) => array_key_exists($key, $value),
+            $value instanceof ArrayAccess => $value->offsetExists($key),
+            default => false,
+        };
     }
 
     public function __toString()

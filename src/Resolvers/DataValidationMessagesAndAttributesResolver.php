@@ -2,7 +2,6 @@
 
 namespace Spatie\LaravelData\Resolvers;
 
-use Illuminate\Support\Arr;
 use Spatie\LaravelData\Support\DataClass;
 use Spatie\LaravelData\Support\DataConfig;
 use Spatie\LaravelData\Support\DataProperty;
@@ -90,8 +89,8 @@ class DataValidationMessagesAndAttributesResolver
             $messages = collect(app()->call([$dataClass->name, 'messages']))
                 ->keyBy(
                     fn (mixed $messages, string $key) => ! str_contains($key, '.') && is_string($messages)
-                        ? $path->property("*.{$key}")->get()
-                        : $path->property($key)->get()
+                        ? $path->property("*.{$key}")->get(escaped: false)
+                        : $path->property($key)->get(escaped: false)
                 )
                 ->merge($messages)
                 ->all();
@@ -99,7 +98,7 @@ class DataValidationMessagesAndAttributesResolver
 
         if (method_exists($dataClass->name, 'attributes')) {
             $attributes = collect(app()->call([$dataClass->name, 'attributes']))
-                ->keyBy(fn (mixed $messages, string $key) => $path->property($key)->get())
+                ->keyBy(fn (mixed $messages, string $key) => $path->property($key)->get(escaped: false))
                 ->merge($attributes)
                 ->all();
         }
@@ -130,7 +129,7 @@ class DataValidationMessagesAndAttributesResolver
             return;
         }
 
-        $items = Arr::get($fullPayload, $propertyPath->get());
+        $items = $propertyPath->valueIn($fullPayload);
 
         if (! is_array($items)) {
             return;
@@ -149,7 +148,7 @@ class DataValidationMessagesAndAttributesResolver
             $collected = $this->execute(
                 $morphedClass,
                 $fullPayload,
-                $propertyPath->property($index),
+                $propertyPath->key($index),
                 [...$nestingChain, $dataProperty->type->dataClass, $morphedClass],
             );
 
