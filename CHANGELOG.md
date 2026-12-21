@@ -2,6 +2,23 @@
 
 All notable changes to `laravel-data` will be documented in this file.
 
+## 4.24.1 - 2026-12-21
+
+### Resolve each name mapper class once (#1239)
+
+Since #1213, analysing a data class with a class level `#[MapName]` was about 20% slower. The mapper class was resolved from the container once for every property (for both input and output) instead of once per class. So a class with eight properties built its mapper 16 times. A mapper set in `data.name_mapping_strategy` had the same cost.
+
+`NameMappersResolver` now keeps every mapper class it has resolved, so the container builds each mapper class only once per process. This only affects class analysis. With structure caching enabled, nothing changes at runtime.
+
+Thanks @rubenvanassche.
+
+### What's Changed
+
+* Rebuild the benchmark suite by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1238
+* Resolve each name mapper class once by @rubenvanassche in https://github.com/spatie/laravel-data/pull/1239
+
+**Full Changelog**: https://github.com/spatie/laravel-data/compare/4.24.0...4.24.1
+
 ## 4.24.0 - 2026-12-18
 
 A big release for the end of the year with validation scenarios, `withResponseStatus()`, readonly property support and a Laravel Boost skill, plus a long round of validation, mapping and wrapping fixes (several of them change behaviour, so check the notes below before upgrading).
