@@ -29,48 +29,24 @@ Groups: `creation`, `transformation`, `collection`, `validation`, `partials`, `r
 
 ## Comparing two versions
 
-Absolute timings mean nothing across machines, and a baseline recorded an hour ago on a
-laptop is already suspect. Compare against another ref in one go instead:
+Absolute timings mean nothing across machines. Always compare a branch against a baseline
+you recorded on the same machine, right before the comparison:
 
 ```bash
-composer benchmark-compare main
-composer benchmark-compare -- main --rounds=5 --group=creation
+git checkout main
+vendor/bin/phpbench run --group=suite --tag=main --store --progress=none
+
+git checkout my-branch
+vendor/bin/phpbench run --group=suite --ref=main --report=aggregate
 ```
 
-Options after the ref need the `--` separator so Composer passes them on. You can also call
-the script directly with `php benchmarks/compare.php main --rounds=5`.
+The aggregate report adds the difference to the baseline next to every column. Results
+live in `.phpbench/`, which is gitignored.
 
-The script checks the ref out in `.phpbench/worktrees/base`, copies this checkout's
-`vendor`, `phpbench.json` and `benchmarks` folder into it, and runs both sides in
-alternating order for several rounds. Both sides run the same benchmark code against the
-same dependencies, so only the package source differs. When the ref has its own
-`benchmarks/Support/PackageInternals.php`, that file is kept (see below).
-
-The report shows the median time per revolution on each side, the difference, a
-Mann-Whitney U p-value and the direction per round. A subject is only marked `faster` or
-`slower` when the p-value is below 0.01, every round moved in the same direction and the
-difference is at least 3%, or 8% for the `cold` group. Change those with `--threshold=5`
-and `--cold-threshold=10`.
-
-Two folders with identical code still differ by a few percent on some subjects, and that
-difference is the same in every round, so more rounds do not remove it. On the machine
-this suite was written on, warm subjects stayed within 3% and single class cold subjects
-within 6%. Run an A/A comparison once to see that floor on your machine:
-
-```bash
-composer benchmark-compare HEAD
-```
-
-The first run copies `vendor` into the worktree. When the ref needs other dependencies,
-run `composer install` inside `.phpbench/worktrees/base` yourself. Raw results for every
-round are kept in `.phpbench/compare/`.
-
-For a quick check you can still use PHPBench's own baseline storage:
-
-```bash
-vendor/bin/phpbench run --group=suite --tag=before --store --progress=none
-vendor/bin/phpbench run --group=suite --ref=before --report=aggregate
-```
+Not every difference is real. Running identical code twice moved warm subjects by up to
+3% and single class cold subjects by up to 6% on the machine this suite was written on.
+Rerun anything close to those numbers before trusting it, and close other applications
+while measuring.
 
 ## Profiling
 
@@ -95,8 +71,6 @@ normal run, so keep that class small.
 | `ResponseBench` | show and index endpoints through `toResponse()`, with `?include=` from the query string |
 | `StructureBench` | cold class analysis, pipeline resolution, the first `from()` call and the structure cache |
 | `ProfileBench` | Xdebug profiling targets only, excluded from `composer benchmark` |
-| `compare.php` | the A/B comparison behind `composer benchmark-compare` |
-| `bootstrap.php` | registers the benchmark namespace, also inside the compare worktree |
 | `Fixtures/` | data classes and models used by the benchmarks |
 | `Support/BenchmarkCase.php` | boots Laravel once per process, plus `warm()` and `cold()` |
 | `Support/Payloads.php` | every payload and object the benchmarks use |
@@ -106,8 +80,7 @@ normal run, so keep that class small.
 
 Benchmark classes never call package internals directly. Everything goes through
 `Support/PackageInternals.php`, so a major version that reshapes the internals edits one
-file instead of eight. The compare script keeps the ref's own copy of that file, so a v5
-branch can be compared against v4 while each side uses its own internals.
+file instead of eight.
 
 The v5 creation redesign removes the data pipeline, removes `prepareForCache()` along with
 `LazyDataStructureProperty`, and replaces the serialize based structure cache with
@@ -165,8 +138,7 @@ The subjects in the `cold` group use one revolution per iteration. PHPBench runs
 methods once per iteration, not once per revolution, so a higher revolution count would
 measure a warm `DataConfig` instead of a cold one. Single shot measurements are noisy, so
 these run 30 iterations. Their `rstdev` is often above 20%, because one slow iteration
-weighs heavily on a 100µs measurement. The mode, and the median in the compare script, are
-robust against that. Treat `analyseEveryFixture` and `firstFromCall` as the headline cold
+weighs heavily on a 100µs measurement. The mode is robust against that. Treat `analyseEveryFixture` and `firstFromCall` as the headline cold
 numbers, since they do the most work per revolution.
 
 Everything else runs enough revolutions to stay under a few percent. If `rstdev` climbs
@@ -186,7 +158,7 @@ percentage. PHPBench also disables garbage collection inside the measured proces
 cost of collecting cycles never shows up in these numbers.
 
 There are deliberately no `Assert` attributes with absolute thresholds. They break on every
-machine that is not the one they were written on. Use the compare script instead.
+machine that is not the one they were written on. Use a stored baseline instead.
 
 CI runs every subject once (`.github/workflows/benchmarks.yml`). That only proves the
 suite still executes, since timings on shared runners mean nothing.

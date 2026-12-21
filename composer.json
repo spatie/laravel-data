@@ -64,10 +64,6 @@
             "Composer\\Config::disableProcessTimeout",
             "vendor/bin/phpbench run --group=suite --report=overview"
         ],
-        "benchmark-compare" : [
-            "Composer\\Config::disableProcessTimeout",
-            "@php benchmarks/compare.php"
-        ],
         "profile" : [
             "Composer\\Config::disableProcessTimeout",
             "vendor/bin/phpbench xdebug:profile --group=profile"

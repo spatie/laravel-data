@@ -17,9 +17,8 @@ use Spatie\LaravelData\Support\Types\Storage\AcceptedTypesStorage;
  * goes away, `prepareForCache()` goes away with `LazyDataStructureProperty`, and
  * the serialize based `DataStructureCache` is replaced by generated PHP classes.
  * Keeping the calls behind one seam means a v5 branch edits this file instead of
- * every benchmark class. The compare script keeps each ref's own copy of this
- * file, so v4 and v5 stay comparable for every subject whose meaning did not
- * change.
+ * every benchmark class, and a v4 baseline stays comparable for every subject
+ * whose meaning did not change.
  *
  * Each method below documents what it becomes in v5.
  */
