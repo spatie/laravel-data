@@ -1,5 +1,24 @@
 {
     "$schema":"./vendor/phpbench/phpbench/phpbench.schema.json",
     "runner.bootstrap": "vendor/autoload.php",
-    "runner.path" : "benchmarks"
+    "runner.path": "benchmarks",
+    "runner.file_pattern": "*Bench.php",
+    "runner.time_unit": "microseconds",
+    "storage.xml_storage_path": ".phpbench",
+    "report.generators": {
+        "overview": {
+            "generator": "expression",
+            "title": "laravel-data",
+            "cols": {
+                "benchmark": "first(benchmark_name)",
+                "subject": "first(subject_name)",
+                "set": "first(variant_name)",
+                "revs": "first(variant_revs)",
+                "mode": "mode(result_time_avg) as time",
+                "rstdev": "rstdev(result_time_avg)",
+                "mem_peak": "max(result_mem_peak) as bytes"
+            },
+            "break": ["benchmark"]
+        }
+    }
 }

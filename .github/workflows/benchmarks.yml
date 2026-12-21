@@ -1,0 +1,41 @@
+name: Benchmarks
+
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'benchmarks/**'
+      - 'phpbench.json'
+      - 'composer.json'
+      - '.github/workflows/benchmarks.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'benchmarks/**'
+      - 'phpbench.json'
+      - 'composer.json'
+      - '.github/workflows/benchmarks.yml'
+
+jobs:
+  smoke:
+    name: Every subject runs once
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.4
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, intl, fileinfo
+          coverage: none
+
+      - name: Install dependencies
+        run: composer update --prefer-stable --prefer-dist --no-interaction
+
+      # Timings on shared CI runners mean nothing. This only proves every
+      # subject still executes, so the suite is ready when someone needs it.
+      - name: Run every subject once
+        run: vendor/bin/phpbench run --group=suite --group=profile --revs=1 --iterations=1 --stop-on-error --progress=none
