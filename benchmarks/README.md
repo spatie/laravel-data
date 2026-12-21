@@ -80,25 +80,7 @@ normal run, so keep that class small.
 
 Benchmark classes never call package internals directly. Everything goes through
 `Support/PackageInternals.php`, so a major version that reshapes the internals edits one
-file instead of eight.
-
-The v5 creation redesign removes the data pipeline, removes `prepareForCache()` along with
-`LazyDataStructureProperty`, and replaces the serialize based structure cache with
-generated PHP classes. Each method in `PackageInternals` documents what it becomes. Three
-things need attention on that branch:
-
-- `StructureBench::creationPlan` measures resolving the per class `DataPipeline`. v5 has a
-  fixed sequence of actions with nothing to resolve, so delete the subject instead of
-  leaving it reporting an empty measurement.
-- `StructureBench::readCachedStructure` calls `unserialize`. In v5 it calls `::get()` on a
-  generated class. Add a second subject for the same call under `opcache.preload`, since
-  removing the compile and autoload cost is the point of that design.
-- `PackageInternals::forgetStructures()` clears a few static memos by name. Check they
-  still exist, or the cold subjects stop being cold.
-
-Everything in `TransformationBench`, `PartialsBench` and the transformation half of
-`ResponseBench` is on the transformation side, which v5 does not touch. If those numbers
-move between versions, something leaked out of the creation rewrite.
+file instead of eight. Each method there documents what it becomes in v5.
 
 ## Reading the results
 
