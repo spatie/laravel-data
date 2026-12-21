@@ -51,17 +51,23 @@ abstract class BenchmarkCase
 
     /**
      * Put the process in the state of a production worker that has not seen
-     * any data class yet: package code loaded, no structure resolved.
+     * any data class yet: package and fixture code loaded, no structure
+     * resolved.
      *
-     * Every PHPBench iteration is a fresh process, so without the primer the
-     * first measured call would mostly pay for autoloading and compiling the
-     * package itself (about 2ms) instead of analysing the class.
+     * Every PHPBench iteration is a fresh process, so without this the first
+     * measured call would mostly pay for autoloading and compiling code (about
+     * 2ms for the package, up to 120µs for the fixtures) instead of analysing
+     * the class. A production worker with opcache pays neither.
      *
      * Call this from a `BeforeMethods` hook, never inside a measured subject.
      */
     protected function cold(): void
     {
         PrimerData::from(PrimerData::payload());
+
+        foreach (glob(__DIR__.'/../Fixtures/*.php') as $file) {
+            class_exists('Spatie\\LaravelData\\Benchmarks\\Fixtures\\'.basename($file, '.php'));
+        }
 
         $this->internals->forgetStructures();
     }

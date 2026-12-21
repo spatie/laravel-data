@@ -38,7 +38,9 @@ class ResponseBench extends BenchmarkCase
 
     private LazyData $lazy;
 
-    private Request $request;
+    private Request $postRequest;
+
+    private Request $lazyRequest;
 
     public function setUp(): void
     {
@@ -62,7 +64,8 @@ class ResponseBench extends BenchmarkCase
 
         $this->lazy = LazyData::build();
 
-        $this->request = Request::create('/posts', 'GET', ['include' => 'author,nested,children']);
+        $this->postRequest = Request::create('/posts', 'GET', ['include' => 'author']);
+        $this->lazyRequest = Request::create('/lazy', 'GET', ['include' => 'description,nested,children']);
     }
 
     /**
@@ -72,7 +75,7 @@ class ResponseBench extends BenchmarkCase
     #[Subject, Revs(2000), BeforeMethods('setUp')]
     public function show(): void
     {
-        PostData::from($this->model)->toResponse($this->request);
+        PostData::from($this->model)->toResponse($this->postRequest);
     }
 
     /**
@@ -82,7 +85,7 @@ class ResponseBench extends BenchmarkCase
     #[Subject, Revs(200), BeforeMethods('setUp')]
     public function index(): void
     {
-        PostData::collect($this->paginator, PaginatedDataCollection::class)->toResponse($this->request);
+        PostData::collect($this->paginator, PaginatedDataCollection::class)->toResponse($this->postRequest);
     }
 
     /**
@@ -92,6 +95,6 @@ class ResponseBench extends BenchmarkCase
     #[Subject, Revs(1000), BeforeMethods('setUp')]
     public function lazyIncludeFromQuery(): void
     {
-        $this->lazy->toResponse($this->request);
+        $this->lazy->toResponse($this->lazyRequest);
     }
 }

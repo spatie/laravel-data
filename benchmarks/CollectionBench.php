@@ -24,7 +24,8 @@ use Spatie\LaravelData\DataCollection;
 /**
  * Collections at three sizes. Run the same subject at 10, 100 and 1000 items to
  * see whether a change is a constant cost or a per item cost. The 1000 item
- * variants are also where memory differences show up.
+ * variants are also where memory differences show up, which is why every
+ * subject only builds the fixture it uses.
  */
 #[Warmup(1), Iterations(5), Groups(['suite', 'collection'])]
 class CollectionBench extends BenchmarkCase
@@ -39,50 +40,62 @@ class CollectionBench extends BenchmarkCase
 
     private EloquentCollection $models;
 
-    public function setUp(array $params): void
+    public function setUpScalarPayloads(array $params): void
     {
-        $this->warm(
-            ScalarData::class,
-            ComplicatedData::class,
-            SimpleData::class,
-            NestedData::class,
-            ModelData::class,
-            AuthorData::class,
-        );
+        $this->warm(ScalarData::class);
 
-        $size = $params['size'];
+        $this->scalarPayloads = Payloads::times($params['size'], fn () => Payloads::scalarPayload());
+    }
 
-        $this->scalarPayloads = Payloads::times($size, fn () => Payloads::scalarPayload());
-        $this->complicatedPayloads = Payloads::times($size, fn () => Payloads::complicatedPayload());
+    public function setUpComplicatedPayloads(array $params): void
+    {
+        $this->warm(ComplicatedData::class, SimpleData::class, NestedData::class);
 
-        $this->scalarCollection = new DataCollection(
-            ScalarData::class,
-            Payloads::times($size, fn () => Payloads::scalarObject())
-        );
+        $this->complicatedPayloads = Payloads::times($params['size'], fn () => Payloads::complicatedPayload());
+    }
 
-        $this->complicatedCollection = new DataCollection(
-            ComplicatedData::class,
-            Payloads::times($size, fn () => Payloads::complicatedObject())
-        );
+    public function setUpModels(array $params): void
+    {
+        $this->warm(ModelData::class, AuthorData::class);
 
         $this->models = new EloquentCollection(
-            Payloads::times($size, fn () => BenchmarkModel::build())
+            Payloads::times($params['size'], fn () => BenchmarkModel::build())
         );
     }
 
-    #[Subject, Revs(50), BeforeMethods('setUp'), ParamProviders('provideSizes')]
+    public function setUpScalarCollection(array $params): void
+    {
+        $this->warm(ScalarData::class);
+
+        $this->scalarCollection = new DataCollection(
+            ScalarData::class,
+            Payloads::times($params['size'], fn () => Payloads::scalarObject())
+        );
+    }
+
+    public function setUpComplicatedCollection(array $params): void
+    {
+        $this->warm(ComplicatedData::class, SimpleData::class, NestedData::class);
+
+        $this->complicatedCollection = new DataCollection(
+            ComplicatedData::class,
+            Payloads::times($params['size'], fn () => Payloads::complicatedObject())
+        );
+    }
+
+    #[Subject, Revs(50), BeforeMethods('setUpScalarPayloads'), ParamProviders('provideSizes')]
     public function createScalarArray(): void
     {
         ScalarData::collect($this->scalarPayloads);
     }
 
-    #[Subject, Revs(20), BeforeMethods('setUp'), ParamProviders('provideSizes')]
+    #[Subject, Revs(20), BeforeMethods('setUpComplicatedPayloads'), ParamProviders('provideSizes')]
     public function createComplicatedArray(): void
     {
         ComplicatedData::collect($this->complicatedPayloads);
     }
 
-    #[Subject, Revs(20), BeforeMethods('setUp'), ParamProviders('provideSizes')]
+    #[Subject, Revs(20), BeforeMethods('setUpComplicatedPayloads'), ParamProviders('provideSizes')]
     public function createComplicatedDataCollection(): void
     {
         ComplicatedData::collect($this->complicatedPayloads, DataCollection::class);
@@ -91,19 +104,19 @@ class CollectionBench extends BenchmarkCase
     /**
      * An index endpoint: Eloquent models with a loaded relation.
      */
-    #[Subject, Revs(20), BeforeMethods('setUp'), ParamProviders('provideSizes')]
+    #[Subject, Revs(20), BeforeMethods('setUpModels'), ParamProviders('provideSizes')]
     public function createFromModels(): void
     {
         ModelData::collect($this->models);
     }
 
-    #[Subject, Revs(50), BeforeMethods('setUp'), ParamProviders('provideSizes')]
+    #[Subject, Revs(50), BeforeMethods('setUpScalarCollection'), ParamProviders('provideSizes')]
     public function transformScalarCollection(): void
     {
         $this->scalarCollection->toArray();
     }
 
-    #[Subject, Revs(20), BeforeMethods('setUp'), ParamProviders('provideSizes')]
+    #[Subject, Revs(20), BeforeMethods('setUpComplicatedCollection'), ParamProviders('provideSizes')]
     public function transformComplicatedDataCollection(): void
     {
         $this->complicatedCollection->toArray();

@@ -129,10 +129,11 @@ The shapes are layered so a regression can be located instead of just noticed.
 
 Every iteration is a fresh process, so the first call in a measurement would normally pay
 for autoloading and compiling the package code. Warm subjects absorb that with one warmup
-revolution. Cold subjects cannot, so `cold()` creates a throwaway fixture (`PrimerData`)
-first and then forgets every structure. What remains is the analysis itself, which is what
-a production worker with opcache pays. Without the primer about 2ms of class loading
-landed in every cold subject and hid the differences between fixtures.
+revolution. Cold subjects cannot, so `cold()` creates a throwaway fixture (`PrimerData`),
+loads every fixture class and then forgets every structure. What remains is the analysis
+itself, which is what a production worker with opcache pays. Without this, about 2ms of
+loading package code and up to 120µs of loading fixture code landed in every cold subject
+and hid the differences between fixtures.
 
 The subjects in the `cold` group use one revolution per iteration. PHPBench runs before
 methods once per iteration, not once per revolution, so a higher revolution count would
