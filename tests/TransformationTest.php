@@ -1,5 +1,6 @@
 <?php
 
+use Carbon\CarbonImmutable;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -408,6 +409,23 @@ it('can transform a typed iterable with a custom transformer', function () {
     );
 
     expect($transformed)->toBe(['array' => ['A', 'B', 'C']]);
+})->skip(fn () => config('data.features.cast_and_transform_iterables') === false);
+
+it('can transform a typed iterable with nullable dates', function () {
+    $dataClass = new class () extends Data {
+        /** @var array<?CarbonImmutable> */
+        public array $dates;
+    };
+
+    $date = CarbonImmutable::parse('2026-01-05 10:00:00', 'UTC');
+
+    // a null first item should not stop the dates after it from being transformed
+    expect($dataClass::from(['dates' => [null, $date]])->toArray())
+        ->toBe(['dates' => [null, '2026-01-05T10:00:00+00:00']]);
+
+    // and a null after a date should stay null instead of being transformed
+    expect($dataClass::from(['dates' => [$date, null]])->toArray())
+        ->toBe(['dates' => ['2026-01-05T10:00:00+00:00', null]]);
 })->skip(fn () => config('data.features.cast_and_transform_iterables') === false);
 
 it('does not transform a typed iterable with a custom transformer when a union type is used with a non-iterable value', function () {
