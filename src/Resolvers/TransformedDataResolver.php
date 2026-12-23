@@ -198,6 +198,10 @@ class TransformedDataResolver
         $transformer = null;
 
         foreach ($items as $key => $value) {
+            if ($value === null) {
+                continue;
+            }
+
             if ($transformer === null) {
                 $transformer = $this->resolveTransformerForValue($property, $value, $context);
             }
@@ -206,9 +210,7 @@ class TransformedDataResolver
                 return $items;
             }
 
-            if ($transformer) {
-                $items[$key] = $transformer->transform($property, $value, $context);
-            }
+            $items[$key] = $transformer->transform($property, $value, $context);
         }
 
         return $items;
