@@ -160,6 +160,21 @@ it('skips properties it cannot find when creating', function () {
 });
 
 
+it('reads mapped input names from the payload and not from already mapped properties', function () {
+    $dataClass = new class () extends Data {
+        #[MapInputName('title')]
+        public string $name;
+
+        #[MapInputName('name')]
+        public string $full_name;
+    };
+
+    $data = $dataClass::from(['title' => 'Dr', 'name' => 'Ada Lovelace']);
+
+    expect($data->name)->toBe('Dr');
+    expect($data->full_name)->toBe('Ada Lovelace');
+});
+
 it('can use integers to map properties when creating', function () {
     $dataClass = new class () extends Data {
         #[MapInputName(1)]

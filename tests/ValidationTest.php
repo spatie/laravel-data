@@ -440,6 +440,25 @@ it('will not use original property names for mapped properties during validated 
         ->toThrow(ValidationException::class);
 });
 
+it('validates the payload value of a mapped input name which is also another property name', function () {
+    $dataClass = new class () extends Data {
+        #[MapInputName('b'), Max(5)]
+        public string $a;
+
+        #[MapInputName('a')]
+        public string $b;
+    };
+
+    $data = $dataClass::validateAndCreate(['a' => 'much too long', 'b' => 'short']);
+
+    expect($data->a)->toBe('short');
+    expect($data->b)->toBe('much too long');
+    expect(fn () => $dataClass::validateAndCreate(['a' => 'short', 'b' => 'much too long']))
+        ->toThrow(ValidationException::class);
+    expect(fn () => $dataClass::validateAndCreate(['a' => 'short']))
+        ->toThrow(ValidationException::class);
+});
+
 it('will not use original property names for mapped properties in nested data during validated creation', function () {
     class TestValidationDataWithOptionalMappedProperty extends Data
     {
