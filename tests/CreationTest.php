@@ -67,6 +67,7 @@ use Spatie\LaravelData\Tests\Fakes\DataWithArgumentCountErrorException;
 use Spatie\LaravelData\Tests\Fakes\EnumData;
 use Spatie\LaravelData\Tests\Fakes\Enums\DummyBackedEnum;
 use Spatie\LaravelData\Tests\Fakes\Enums\PropertyMorphableEnum;
+use Spatie\LaravelData\Tests\Fakes\FakeModelData;
 use Spatie\LaravelData\Tests\Fakes\FakeNestedModelData;
 use Spatie\LaravelData\Tests\Fakes\FakeNormalizer;
 use Spatie\LaravelData\Tests\Fakes\ModelData;
@@ -1594,6 +1595,29 @@ it('can use auto lazy to construct a when loaded lazy with a manual defined rela
         ->toHaveCount(2)
         ->each()->toBeInstanceOf(FakeNestedModelData::class);
 });
+
+it('can use auto lazy to construct a when loaded lazy for a nullable property', function (bool $hasRelatedModel) {
+    $dataClass = new class () extends Data {
+        #[AutoWhenLoadedLazy]
+        public Lazy|FakeModelData|null $fakeModel;
+    };
+
+    $model = FakeNestedModel::factory()->create();
+
+    $data = $dataClass::from($model);
+
+    expect($data->toArray())->toBeEmpty();
+
+    $relatedModel = $hasRelatedModel ? $model->fakeModel()->first() : null;
+
+    $model->setRelation('fakeModel', $relatedModel);
+
+    expect($data->toArray())->toHaveKey('fakeModel');
+    expect($data->toArray()['fakeModel']['string'] ?? null)->toBe($relatedModel?->string);
+})->with([
+    'related model' => [true],
+    'no related model' => [false],
+]);
 
 it('can use auto lazy to construct a data object with property promotion', function () {
     $dataClass = new class ([]) extends Data {

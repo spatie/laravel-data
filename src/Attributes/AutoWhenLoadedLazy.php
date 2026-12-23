@@ -20,9 +20,15 @@ class AutoWhenLoadedLazy extends AutoLazy
     {
         $relation = $this->forRelation($property);
 
-        return Lazy::when(fn () => $payload->relationLoaded($relation), fn () => $castValue(
-            $payload->getRelation($relation)
-        ));
+        return Lazy::when(fn () => $payload->relationLoaded($relation), function () use ($castValue, $payload, $property, $relation) {
+            $related = $payload->getRelation($relation);
+
+            if ($related === null && $property->type->isNullable) {
+                return null;
+            }
+
+            return $castValue($related);
+        });
     }
 
     public function forRelation(DataProperty $property): ?string
