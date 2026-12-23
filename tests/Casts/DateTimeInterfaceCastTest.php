@@ -396,3 +396,27 @@ it('can cast date times with nanosecond precision and a timezone offset by trunc
     'zero offset, 9 digits' => ['2026-03-10T09:55:56.969827247+00:00', "Y-m-d\TH:i:s.uP"],
     'Z suffix, 7 digits' => ['2026-03-10T09:55:56.9918655Z', "Y-m-d\TH:i:s.u\Z"],
 ]);
+
+it('keeps the exact time and timezone when casting a date object to another date class', function (string $format) {
+    config()->set('data.date_format', $format);
+
+    $data = new class () extends Data {
+        public CarbonImmutable $date;
+    };
+
+    $date = Carbon::parse('2026-01-05 09:30:00.123456', 'Europe/Brussels');
+
+    expect($data::from(['date' => $date])->date)
+        ->toBeInstanceOf(CarbonImmutable::class)
+        ->format('Y-m-d H:i:s.u e')->toEqual('2026-01-05 09:30:00.123456 Europe/Brussels');
+})->with([DATE_ATOM, 'Y-m-d H:i:s', 'Y-m-d']);
+
+it('still uses the format for a date object when the cast has a timezone', function () {
+    $data = new class () extends Data {
+        #[WithCast(DateTimeInterfaceCast::class, format: 'Y-m-d H:i:s', timeZone: 'Europe/Brussels')]
+        public CarbonImmutable $date;
+    };
+
+    expect($data::from(['date' => Carbon::parse('2026-01-05 09:30:00', 'UTC')])->date)
+        ->format('Y-m-d H:i:s e')->toEqual('2026-01-05 09:30:00 Europe/Brussels');
+});

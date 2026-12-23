@@ -44,13 +44,15 @@ class DateTimeInterfaceCast implements Cast, IterableItemCast
         }
 
         /** @var DateTimeInterface|null $datetime */
-        $datetime = $formats
-            ->map(fn (string $format) => rescue(fn () => $type::createFromFormat(
-                $format,
-                $value instanceof DateTimeInterface ? $value->format($format) : (string) $value,
-                isset($this->timeZone) ? new DateTimeZone($this->timeZone) : null
-            ), report: false))
-            ->first(fn ($value) => (bool) $value);
+        $datetime = $value instanceof DateTimeInterface && ! isset($this->timeZone) && method_exists($type, 'createFromInterface')
+            ? $type::createFromInterface($value)
+            : $formats
+                ->map(fn (string $format) => rescue(fn () => $type::createFromFormat(
+                    $format,
+                    $value instanceof DateTimeInterface ? $value->format($format) : (string) $value,
+                    isset($this->timeZone) ? new DateTimeZone($this->timeZone) : null
+                ), report: false))
+                ->first(fn ($value) => (bool) $value);
 
         if (! $datetime) {
             throw CannotCastDate::create($formats->toArray(), $type, $value);
