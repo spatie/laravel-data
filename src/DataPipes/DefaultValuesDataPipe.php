@@ -39,6 +39,10 @@ class DefaultValuesDataPipe implements DataPipe
                 && $payload instanceof Model
             ) {
                 $properties[$name] = 'tbd'; // will be populated in cast pipe later on with the auto lazy value
+
+                if ($property->type->lazyType !== null) {
+                    continue;
+                }
             }
 
             if ($property->type->isNullable) {
