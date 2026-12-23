@@ -205,6 +205,26 @@ it('validates and keeps injected values for dotted mapped input names', function
     expect(fn () => $dataClass::validateAndCreate([]))->toThrow(ValidationException::class);
 });
 
+it('validates injected values for mapped input names which are also another property name', function () {
+    $dataClass = new class () extends Data {
+        #[MapInputName('user_id')]
+        public int $id;
+
+        #[TestFromInjectingParameter('post_id')]
+        #[MapInputName('id')]
+        #[Max(10)]
+        public int $post_id;
+    };
+
+    TestFromInjectingParameter::$payload = ['post_id' => 5];
+
+    expect($dataClass::validateAndCreate(['user_id' => 1])->post_id)->toBe(5);
+
+    TestFromInjectingParameter::$payload = ['post_id' => 50];
+
+    expect(fn () => $dataClass::validateAndCreate(['user_id' => 1, 'id' => 1]))->toThrow(ValidationException::class);
+});
+
 it('skips replacing properties when route parameter properties exist and replacing is disabled', function () {
     TestFromInjectingParameter::$payload = TestFromInjectingParameterProperty::$payload = [];
 

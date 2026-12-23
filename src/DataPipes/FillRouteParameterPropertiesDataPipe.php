@@ -45,6 +45,7 @@ class FillRouteParameterPropertiesDataPipe implements DataPipe
             }
 
             Arr::set($properties, $name, $value);
+            $creationContext->setPropertyBeforeMapping($name, $value);
 
             // keep the original property name
             if ($name !== $dataProperty->name) {

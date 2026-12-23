@@ -19,16 +19,20 @@ class MapPropertiesDataPipe implements DataPipe
             return $properties;
         }
 
+        // Read from a copy: a property name we write below can be the input name of another property
+        $original = $properties;
+        $creationContext->propertiesBeforeMapping = $original;
+
         foreach ($class->properties as $dataProperty) {
             if ($dataProperty->inputMappedName === null) {
                 continue;
             }
 
-            if (! Arr::has($properties, $dataProperty->inputMappedName)) {
+            if (! Arr::has($original, $dataProperty->inputMappedName)) {
                 continue;
             }
 
-            $properties[$dataProperty->name] = Arr::get($properties, $dataProperty->inputMappedName);
+            $properties[$dataProperty->name] = Arr::get($original, $dataProperty->inputMappedName);
             //            Arr::forget($properties, $dataProperty->inputMappedName);
 
             $this->addPropertyMappingToCreationContext(

@@ -34,7 +34,7 @@ class ValidatePropertiesDataPipe implements DataPipe
 
         $validator = DataContainer::get()->dataValidatorResolver()->execute(
             $class->name,
-            $properties,
+            $this->restoreInputNames($class, $properties, $creationContext),
             $creationContext->scenario,
         );
 
@@ -54,13 +54,53 @@ class ValidatePropertiesDataPipe implements DataPipe
             return $properties;
         }
 
+        $input = $this->restoreInputNames($class, $properties, $creationContext);
+
         $unmappedPropertyNames = $class->properties
             ->filter(fn (DataProperty $property) => $property->inputMappedName !== null)
-            ->reject(fn (DataProperty $property) => $this->hasPath($properties, $property->inputMappedName))
+            ->reject(fn (DataProperty $property) => $this->hasPath($input, $property->inputMappedName))
             ->map(fn (DataProperty $property) => $property->name)
             ->all();
 
         return array_diff_key($properties, array_flip($unmappedPropertyNames));
+    }
+
+    /**
+     * Mapping writes values under property names. When such a name is also the input name of
+     * another property, validation has to see what the payload had there.
+     */
+    protected function restoreInputNames(
+        DataClass $class,
+        array $properties,
+        CreationContext $creationContext
+    ): array {
+        $original = $creationContext->propertiesBeforeMapping;
+
+        if ($original === null) {
+            return $properties;
+        }
+
+        foreach ($class->properties as $property) {
+            if ($property->inputMappedName === null) {
+                continue;
+            }
+
+            $key = explode('.', $property->inputMappedName)[0];
+
+            $mappedName = $class->properties->get($key)?->inputMappedName;
+
+            if ($mappedName === null || $mappedName === $key) {
+                continue;
+            }
+
+            if (array_key_exists($key, $original)) {
+                $properties[$key] = $original[$key];
+            } else {
+                unset($properties[$key]);
+            }
+        }
+
+        return $properties;
     }
 
     protected function hasPath(array $properties, string $path): bool

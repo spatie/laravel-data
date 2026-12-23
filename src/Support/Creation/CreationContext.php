@@ -9,6 +9,7 @@ use Illuminate\Pagination\AbstractCursorPaginator;
 use Illuminate\Pagination\AbstractPaginator;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
@@ -26,6 +27,9 @@ class CreationContext
 {
     /** @var array<class-string<BaseData>> */
     protected array $previousDataClasses = [];
+
+    /** @var null|array<array-key, mixed> */
+    public ?array $propertiesBeforeMapping = null;
 
     /**
      * @param class-string<TData> $dataClass
@@ -75,6 +79,14 @@ class CreationContext
             $items,
             $into
         );
+    }
+
+    /** @internal */
+    public function setPropertyBeforeMapping(string $name, mixed $value): void
+    {
+        if ($this->propertiesBeforeMapping !== null) {
+            Arr::set($this->propertiesBeforeMapping, $name, $value);
+        }
     }
 
     /** @internal */
