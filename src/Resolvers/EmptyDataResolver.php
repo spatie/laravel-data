@@ -24,10 +24,12 @@ class EmptyDataResolver
         foreach ($dataClass->properties as $property) {
             $name = $property->outputMappedName ?? $property->name;
 
-            if ($property->hasDefaultValue) {
+            if (array_key_exists($property->name, $extra)) {
+                $payload[$name] = $extra[$property->name];
+            } elseif ($property->hasDefaultValue) {
                 $payload[$name] = $property->defaultValue;
             } else {
-                $payload[$name] = array_key_exists($property->name, $extra) ? $extra[$property->name] : $this->getValueForProperty($property, $defaultReturnValue);
+                $payload[$name] = $this->getValueForProperty($property, $defaultReturnValue);
             }
         }
 

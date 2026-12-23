@@ -185,6 +185,23 @@ it('can use the constructor property default value', function () {
     });
 });
 
+it('can overwrite the property default value', function () {
+    assertEmptyPropertyValue('World', new class () {
+        public string $property = 'Hello';
+    }, ['property' => 'World']);
+
+    assertEmptyPropertyValue('World', new class () {
+        public function __construct(
+            public string $property = 'Hello',
+        ) {
+        }
+    }, ['property' => 'World']);
+
+    assertEmptyPropertyValue(null, new class () {
+        public ?string $property = 'Hello';
+    }, ['property' => null]);
+});
+
 it('has support for mapping property names', function () {
     assertEmptyPropertyValue(null, new class () {
         #[MapOutputName('other_property')]
