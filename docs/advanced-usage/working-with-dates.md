@@ -42,6 +42,8 @@ You can even manually specify the type the date string should be cast to:
 public $date
 ```
 
+When the value is already a date object, for example a date attribute on a model, it is converted into the property type without using the format, so the time and timezone are kept. A `setTimeZone` is still applied afterwards. A cast with a `timeZone` set still formats and parses the value.
+
 ## Multiple date formats
 
 Sometimes your application might use different date formats, for example, you receive dates from an IOS and React
