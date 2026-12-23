@@ -19,6 +19,7 @@ use Spatie\LaravelData\Support\Transformation\TransformationContextFactory;
 use Spatie\LaravelData\Tests\Fakes\CircData;
 use Spatie\LaravelData\Tests\Fakes\EnumData;
 use Spatie\LaravelData\Tests\Fakes\Enums\DummyBackedEnum;
+use Spatie\LaravelData\Tests\Fakes\NullableDatesData;
 use Spatie\LaravelData\Tests\Fakes\SimpleData;
 use Spatie\LaravelData\Tests\Fakes\Transformers\ConfidentialDataCollectionTransformer;
 use Spatie\LaravelData\Tests\Fakes\Transformers\ConfidentialDataTransformer;
@@ -409,6 +410,49 @@ it('can transform a typed iterable with a custom transformer', function () {
 
     expect($transformed)->toBe(['array' => ['A', 'B', 'C']]);
 })->skip(fn () => config('data.features.cast_and_transform_iterables') === false);
+
+it('preserves null values when transforming a typed iterable', function (array $dates, array $expected) {
+    config()->set('data.features.cast_and_transform_iterables', true);
+    $data = new NullableDatesData();
+
+    $data->dates = $dates;
+
+    $transformed = $data->transform(
+        TransformationContextFactory::create()
+            ->withTransformer(DateTimeInterface::class, new DateTimeInterfaceTransformer('Y-m-d'))
+    );
+
+    expect($transformed)->toBe(['dates' => $expected]);
+})->with([
+    'null first' => [[null, new DateTimeImmutable('2026-01-05')], [null, '2026-01-05']],
+    'null last' => [[new DateTimeImmutable('2026-01-05'), null], ['2026-01-05', null]],
+    'null between dates' => [
+        [new DateTimeImmutable('2026-01-05'), null, new DateTimeImmutable('2026-02-06')],
+        ['2026-01-05', null, '2026-02-06'],
+    ],
+    'associative keys' => [
+        ['missing' => null, 'available' => new DateTimeImmutable('2026-01-05')],
+        ['missing' => null, 'available' => '2026-01-05'],
+    ],
+    'only nulls' => [[null, null], [null, null]],
+    'empty' => [[], []],
+    'without nulls' => [[new DateTimeImmutable('2026-01-05')], ['2026-01-05']],
+]);
+
+it('keeps nullable iterable values when transformation is disabled', function (bool $disableFeature) {
+    config()->set('data.features.cast_and_transform_iterables', ! $disableFeature);
+
+    $data = new NullableDatesData();
+
+    $data->dates = [null, new DateTimeImmutable('2026-01-05'), null];
+
+    $transformed = $disableFeature ? $data->toArray() : $data->all();
+
+    expect($transformed)->toBe(['dates' => $data->dates]);
+})->with([
+    'feature disabled' => true,
+    'context disabled' => false,
+]);
 
 it('does not transform a typed iterable with a custom transformer when a union type is used with a non-iterable value', function () {
     $dataClass = new class () extends Data {
