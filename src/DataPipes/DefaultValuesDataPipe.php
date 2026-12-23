@@ -24,6 +24,7 @@ class DefaultValuesDataPipe implements DataPipe
 
             if ($property->hasDefaultValue) {
                 $properties[$name] = $property->defaultValue;
+                $creationContext->defaultedProperties[$name] = true;
 
                 continue;
             }

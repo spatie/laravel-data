@@ -178,8 +178,17 @@ class DataFromSomethingResolver
                     continue;
                 }
 
+                if (
+                    isset($properties[$key], $creationContext->defaultedProperties[$key])
+                    && ! $properties[$key] instanceof Optional
+                ) {
+                    continue;
+                }
+
                 $properties[$key] = $value;
             }
+
+            $creationContext->defaultedProperties = [];
         }
 
         return $properties;

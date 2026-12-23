@@ -81,6 +81,7 @@ use Spatie\LaravelData\Tests\Fakes\NestedModelData;
 use Spatie\LaravelData\Tests\Fakes\PropertyMorphableDataA;
 use Spatie\LaravelData\Tests\Fakes\PropertyMorphableDataB;
 use Spatie\LaravelData\Tests\Fakes\SimpleData;
+use Spatie\LaravelData\Tests\Fakes\SimpleDataWithDefaultValue;
 use Spatie\LaravelData\Tests\Fakes\SimpleDataWithoutConstructor;
 use Spatie\LaravelData\Tests\Fakes\SimpleDataWithPropertyHooks;
 
@@ -1080,6 +1081,63 @@ it('will ignore null or optional values, which are set by default in multiple pa
         ->string->toEqual('string')
         ->nullable->toEqual('nullable')
         ->optional->toEqual('optional');
+});
+
+it('will not replace a value with a default value in multiple payloads', function () {
+    $dataClass = new class () extends Data {
+        public function __construct(
+            public string $title = 'Untitled',
+            public int $year = 1999,
+        ) {
+        }
+    };
+
+    expect($dataClass::from(['title' => 'Giorgio', 'year' => 2013], ['year' => 2014]))
+        ->title->toEqual('Giorgio')
+        ->year->toEqual(2014);
+
+    expect($dataClass::from(['year' => 2013], ['title' => 'Giorgio']))
+        ->title->toEqual('Giorgio')
+        ->year->toEqual(2013);
+
+    expect($dataClass::from(['year' => 2013], ['year' => 1999]))
+        ->title->toEqual('Untitled')
+        ->year->toEqual(1999);
+});
+
+it('will replace null or optional with a default value in multiple payloads', function () {
+    $dataClass = new class () extends Data {
+        public function __construct(
+            public string $title = 'Untitled',
+            public int $year = 1999,
+        ) {
+        }
+    };
+
+    expect($dataClass::from(['title' => null, 'year' => 2013], ['year' => 2014]))
+        ->title->toEqual('Untitled')
+        ->year->toEqual(2014);
+
+    expect($dataClass::from(['title' => Optional::create(), 'year' => 2013], ['year' => 2014]))
+        ->title->toEqual('Untitled')
+        ->year->toEqual(2014);
+});
+
+it('does not mix up default values of nested data objects in multiple payloads', function () {
+    $dataClass = new class () extends Data {
+        public string $string;
+
+        public SimpleDataWithDefaultValue $nested;
+    };
+
+    $data = $dataClass::from(
+        ['string' => 'first'],
+        ['string' => 'second', 'nested' => []],
+    );
+
+    expect($data)
+        ->string->toEqual('second')
+        ->nested->string->toEqual('default');
 });
 
 it('a cast can return an empty array', function () {

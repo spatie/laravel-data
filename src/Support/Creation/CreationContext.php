@@ -28,6 +28,18 @@ class CreationContext
     protected array $previousDataClasses = [];
 
     /**
+     * Properties of the current payload which were filled with their default value
+     *
+     * @internal
+     *
+     * @var array<string, true>
+     */
+    public array $defaultedProperties = [];
+
+    /** @var array<array<string, true>> */
+    protected array $previousDefaultedProperties = [];
+
+    /**
      * @param class-string<TData> $dataClass
      * @param array<string|int> $currentPath
      */
@@ -83,6 +95,7 @@ class CreationContext
         string|int $path,
     ): self {
         $this->previousDataClasses[] = $this->dataClass;
+        $this->previousDefaultedProperties[] = $this->defaultedProperties;
 
         $this->dataClass = $dataClass;
 
@@ -95,6 +108,7 @@ class CreationContext
     public function previous(): self
     {
         $this->dataClass = array_pop($this->previousDataClasses);
+        $this->defaultedProperties = array_pop($this->previousDefaultedProperties);
 
         array_pop($this->currentPath);
 
