@@ -140,6 +140,10 @@ class DataIterableAnnotationReader
             $possibleNonDataType = null;
 
             foreach (explode('|', $class) as $explodedClass) {
+                if ($explodedClass === 'null') {
+                    continue;
+                }
+
                 $resolvedTuple = $this->resolveDataClass($reflection, $explodedClass);
 
                 if ($resolvedTuple['isData']) {
@@ -150,7 +154,7 @@ class DataIterableAnnotationReader
             }
 
             return [
-                'type' => $possibleNonDataType,
+                'type' => $possibleNonDataType ?? 'null',
                 'isData' => false,
             ];
         }

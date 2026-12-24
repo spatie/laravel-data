@@ -204,6 +204,10 @@ class CastPropertiesDataPipe implements DataPipe
         }
 
         foreach ($values as $key => $value) {
+            if ($value === null) {
+                continue;
+            }
+
             $values[$key] = $cast->castIterableItem($property, $value, $properties, $creationContext);
         }
 
@@ -216,7 +220,18 @@ class CastPropertiesDataPipe implements DataPipe
         array $properties,
         CreationContext $creationContext
     ): ?IterableItemCast {
-        $firstItem = $values[array_key_first($values)];
+        $firstItem = null;
+
+        foreach ($values as $value) {
+            if ($value !== null) {
+                $firstItem = $value;
+                break;
+            }
+        }
+
+        if ($firstItem === null) {
+            return null;
+        }
 
         foreach ($creationContext->casts?->findCastsForIterableType($property->type->iterableItemType) ?? [] as $possibleCast) {
             $casted = $possibleCast->castIterableItem($property, $firstItem, $properties, $creationContext);

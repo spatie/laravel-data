@@ -341,3 +341,17 @@ it('can recognize the key of an iterable', function (
     ['propertyE', 'string|int'], // string|int key
     ['propertyF', 'int'], // spaces
 ]);
+
+it('keeps the non-null type for a nullable union iterable annotation', function () {
+    $class = new class extends Data
+    {
+        /** @var array<\Carbon\CarbonImmutable|null> */
+        public array $dates;
+    };
+
+    $annotation = app(DataIterableAnnotationReader::class)
+        ->getForProperty(new ReflectionProperty($class, 'dates'));
+
+    expect($annotation)->not->toBeNull()
+        ->and($annotation->type)->toBe(\Carbon\CarbonImmutable::class);
+});
