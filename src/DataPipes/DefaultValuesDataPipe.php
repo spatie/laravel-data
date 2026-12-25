@@ -17,7 +17,7 @@ class DefaultValuesDataPipe implements DataPipe
         array $properties,
         CreationContext $creationContext
     ): array {
-        foreach ($class->properties as $name => $property) {
+        foreach ($class->properties->all() as $name => $property) {
             if (array_key_exists($name, $properties)) {
                 continue;
             }
