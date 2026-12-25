@@ -2340,6 +2340,70 @@ it('can manually set messages nested', function () {
         );
 });
 
+it('can manually set messages and attributes in recursive data objects', function () {
+    class TestRecursiveValidationMessagesData extends Data
+    {
+        public function __construct(
+            public string $body,
+            public ?TestRecursiveValidationMessagesData $reply = null,
+        ) {
+        }
+
+        public static function messages(): array
+        {
+            return ['body.required' => 'Write something first.'];
+        }
+
+        public static function attributes(): array
+        {
+            return ['body' => 'comment'];
+        }
+    }
+
+    DataValidationAsserter::for(TestRecursiveValidationMessagesData::class)
+        ->assertErrors(
+            payload: ['reply' => ['reply' => ['reply' => []]]],
+            errors: [
+                'body' => ['Write something first.'],
+                'reply.body' => ['Write something first.'],
+                'reply.reply.body' => ['Write something first.'],
+                'reply.reply.reply.body' => ['Write something first.'],
+            ]
+        );
+});
+
+it('can manually set messages in recursive collections', function () {
+    class TestRecursiveCollectionValidationMessagesData extends Data
+    {
+        public function __construct(
+            public string $name,
+            /** @var DataCollection<\Spatie\LaravelData\Tests\TestRecursiveCollectionValidationMessagesData> */
+            public ?DataCollection $children = null,
+        ) {
+        }
+
+        public static function messages(): array
+        {
+            return ['name.required' => 'Name it first.'];
+        }
+    }
+
+    DataValidationAsserter::for(TestRecursiveCollectionValidationMessagesData::class)
+        ->assertErrors(
+            payload: [
+                'name' => 'root',
+                'children' => [
+                    ['children' => [['children' => [[]]]]],
+                ],
+            ],
+            errors: [
+                'children.0.name' => ['Name it first.'],
+                'children.0.children.0.name' => ['Name it first.'],
+                'children.0.children.0.children.0.name' => ['Name it first.'],
+            ]
+        );
+});
+
 it('can manually set messages in collections', function () {
     class TestCollectionValidationMessagesDataA extends Data
     {
