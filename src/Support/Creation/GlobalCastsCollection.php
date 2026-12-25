@@ -58,15 +58,23 @@ class GlobalCastsCollection implements IteratorAggregate
         return null;
     }
 
-    public function findCastsForValue(DataProperty $property): Generator
+    public function findCastsForValue(DataProperty $property): iterable
     {
+        $casts = [];
+
         foreach ($property->type->getAcceptedTypes() as $acceptedType => $baseTypes) {
-            foreach ([$acceptedType, ...$baseTypes] as $type) {
-                if ($cast = $this->casts[$type] ?? null) {
-                    yield $cast;
+            if (isset($this->casts[$acceptedType])) {
+                $casts[] = $this->casts[$acceptedType];
+            }
+
+            foreach ($baseTypes as $baseType) {
+                if (isset($this->casts[$baseType])) {
+                    $casts[] = $this->casts[$baseType];
                 }
             }
         }
+
+        return $casts;
     }
 
     public function findCastsForIterableType(string $type): Generator
