@@ -47,7 +47,7 @@ class DataValidationMessagesAndAttributesResolver
             }
 
             if ($dataProperty->type->kind->isDataObject()) {
-                if (in_array($dataProperty->type->dataClass, $nestingChain)) {
+                if ($this->isRecursiveBeyondPayload($dataProperty, $propertyPath, $fullPayload, $nestingChain)) {
                     continue;
                 }
 
@@ -66,7 +66,7 @@ class DataValidationMessagesAndAttributesResolver
             }
 
             if ($dataProperty->type->kind->isDataCollectable()) {
-                if (in_array($dataProperty->type->dataClass, $nestingChain)) {
+                if ($this->isRecursiveBeyondPayload($dataProperty, $propertyPath, $fullPayload, $nestingChain)) {
                     continue;
                 }
 
@@ -104,6 +104,27 @@ class DataValidationMessagesAndAttributesResolver
         }
 
         return ['messages' => $messages, 'attributes' => $attributes];
+    }
+
+    /**
+     * A data class may reference itself (e.g. a comment tree), so recursing
+     * purely by type would never terminate. The nesting chain alone is too
+     * strict though: it drops custom messages and attributes for every
+     * level below the first repetition, even when the payload really goes
+     * that deep. Only stop recursing once the payload does not contain the
+     * nested property anymore, which bounds the recursion by payload depth.
+     */
+    protected function isRecursiveBeyondPayload(
+        DataProperty $dataProperty,
+        ValidationPath $propertyPath,
+        array $fullPayload,
+        array $nestingChain,
+    ): bool {
+        if (! in_array($dataProperty->type->dataClass, $nestingChain)) {
+            return false;
+        }
+
+        return $propertyPath->matchingWildcardPayloadValidationPaths($fullPayload) === [];
     }
 
     protected function resolveCollectableMessagesAndAttributes(
