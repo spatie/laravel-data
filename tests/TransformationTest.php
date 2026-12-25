@@ -1,5 +1,6 @@
 <?php
 
+use Carbon\CarbonImmutable;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -424,6 +425,43 @@ it('does not transform a typed iterable with a custom transformer when a union t
     expect($transformed)->toBe(['array' => 'A']);
 })->skip(fn () => config('data.features.cast_and_transform_iterables') === false);
 
+
+it('transforms the items of a typed collection like the items of a typed array', function () {
+    class TestTypedCollectionOfDatesData extends Data
+    {
+        public function __construct(
+            /** @var array<int, CarbonImmutable> */
+            public array $array,
+            /** @var Collection<int, CarbonImmutable> */
+            public Collection $collection,
+        ) {
+        }
+    }
+
+    $date = CarbonImmutable::create(2026, 1, 5);
+
+    $data = new TestTypedCollectionOfDatesData([$date], collect([$date]));
+
+    $transformed = $data->toArray();
+
+    expect($transformed['array'])->toBe([$date->format(config('data.date_format'))])
+        ->and($transformed['collection'])->toBe($transformed['array'])
+        ->and($data->collection->first())->toBe($date);
+})->skip(fn () => config('data.features.cast_and_transform_iterables') === false);
+
+it('transforms a typed collection with a custom transformer', function () {
+    $dataClass = new class () extends Data {
+        /** @var Collection<int, string> */
+        public Collection $collection;
+    };
+
+    $transformed = $dataClass::from(['collection' => ['a', 'b']])->transform(
+        TransformationContextFactory::create()
+            ->withTransformer('string', StringToUpperTransformer::class)
+    );
+
+    expect($transformed)->toBe(['collection' => ['A', 'B']]);
+})->skip(fn () => config('data.features.cast_and_transform_iterables') === false);
 
 it('it possible to set the max transformation depth when transforming objects', function () {
     $a = new stdClass();

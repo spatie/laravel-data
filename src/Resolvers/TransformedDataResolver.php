@@ -2,6 +2,7 @@
 
 namespace Spatie\LaravelData\Resolvers;
 
+use ArrayAccess;
 use Illuminate\Support\Arr;
 use Spatie\LaravelData\Contracts\AppendableData;
 use Spatie\LaravelData\Contracts\BaseData;
@@ -104,6 +105,17 @@ class TransformedDataResolver
         }
 
         if ($transformer = $this->resolveTransformerForValue($property, $value, $currentContext)) {
+            if ($transformer instanceof ArrayableTransformer
+                && $property->transformer === null
+                && $property->type->kind->isNonDataIteratable()
+                && config('data.features.cast_and_transform_iterables')
+                && $value instanceof ArrayAccess
+                && is_iterable($value)
+            ) {
+                // A typed collection is Arrayable: transform its items first, like a typed array, on a copy so the data object keeps its values
+                $value = $this->transformIterableItems($property, clone $value, $currentContext);
+            }
+
             return $transformer->transform($property, $value, $currentContext);
         }
 
