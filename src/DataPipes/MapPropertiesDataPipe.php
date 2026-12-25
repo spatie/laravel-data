@@ -19,7 +19,7 @@ class MapPropertiesDataPipe implements DataPipe
             return $properties;
         }
 
-        foreach ($class->properties as $dataProperty) {
+        foreach ($class->properties->all() as $dataProperty) {
             if ($dataProperty->inputMappedName === null) {
                 continue;
             }

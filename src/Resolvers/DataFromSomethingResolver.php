@@ -108,7 +108,7 @@ class DataFromSomethingResolver
 
         $method = null;
 
-        foreach ($customCreationMethods as $customCreationMethod) {
+        foreach ($customCreationMethods->all() as $customCreationMethod) {
             if ($customCreationMethod->customCreationMethodType !== CustomCreationMethodType::Object) {
                 continue;
             }

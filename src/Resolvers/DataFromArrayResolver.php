@@ -33,7 +33,7 @@ class DataFromArrayResolver
 
         $data = $this->createData($dataClass, $properties);
 
-        foreach ($dataClass->properties as $property) {
+        foreach ($dataClass->properties->all() as $property) {
             if (
                 $property->isPromoted
                 || ! array_key_exists($property->name, $properties)
@@ -108,7 +108,7 @@ class DataFromArrayResolver
 
         $parameters = [];
 
-        foreach ($constructorParameters as $parameter) {
+        foreach ($constructorParameters->all() as $parameter) {
             if (array_key_exists($parameter->name, $properties)) {
                 $parameters[$parameter->name] = $properties[$parameter->name];
 

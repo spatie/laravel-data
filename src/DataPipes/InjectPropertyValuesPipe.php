@@ -12,7 +12,7 @@ class InjectPropertyValuesPipe implements DataPipe
 {
     public function handle(mixed $payload, DataClass $class, array $properties, CreationContext $creationContext): array
     {
-        foreach ($class->properties as $dataProperty) {
+        foreach ($class->properties->all() as $dataProperty) {
             /** @var null|InjectsPropertyValue $attribute */
             $attribute = $dataProperty->attributes->first(InjectsPropertyValue::class);
 
