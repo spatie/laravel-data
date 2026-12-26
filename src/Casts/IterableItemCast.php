@@ -9,6 +9,7 @@ interface IterableItemCast
 {
     /**
      * @param array<string, mixed> $properties
+     * @param CreationContext<*> $context
      */
     public function castIterableItem(DataProperty $property, mixed $value, array $properties, CreationContext $context): mixed;
 }

@@ -7,6 +7,9 @@ use Spatie\LaravelData\Support\DataProperty;
 
 interface InjectsPropertyValue
 {
+    /**
+     * @param CreationContext<*> $creationContext
+     */
     public function resolve(
         DataProperty $dataProperty,
         mixed $payload,
