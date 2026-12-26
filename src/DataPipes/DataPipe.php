@@ -9,6 +9,7 @@ interface DataPipe
 {
     /**
      * @param array<array-key, mixed> $properties
+     * @param CreationContext<*> $creationContext
      *
      * @return array<array-key, mixed>
      */
