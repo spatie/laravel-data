@@ -143,7 +143,7 @@ AlbumData::from([
 Since the collection type here is a `Collection`, the package will automatically convert the array into a collection of
 data objects.
 
-## DataCollections, PaginatedDataCollections and CursorPaginatedCollections
+## DataCollections, PaginatedDataCollections and CursorPaginatedDataCollections
 
 The package also provides a few collection classes which can be used to create collections of data objects. It was a
 requirement to use these classes in the past versions of the package when nesting data objects collections in data
@@ -165,12 +165,12 @@ use Spatie\LaravelData\PaginatedDataCollection;
 SongData::collect(Song::paginate(), PaginatedDataCollection::class);
 ````
 
-And a CursorPaginatedCollection can be created like this:
+And a CursorPaginatedDataCollection can be created like this:
 
 ```php
-use Spatie\LaravelData\CursorPaginatedCollection;
+use Spatie\LaravelData\CursorPaginatedDataCollection;
 
-SongData::collect(Song::cursorPaginate(), CursorPaginatedCollection::class);
+SongData::collect(Song::cursorPaginate(), CursorPaginatedDataCollection::class);
 ```
 
 ### Why using these collection classes?
@@ -201,7 +201,7 @@ class SongController
 }
 ```
 
-This will only work when you're using a `DataCollection`, `PaginatedDataCollection` or `CursorPaginatedCollection`.
+This will only work when you're using a `DataCollection`, `PaginatedDataCollection` or `CursorPaginatedDataCollection`.
 
 ### DataCollections
 
@@ -255,7 +255,7 @@ objects:
 ```php
 SongData::collection(Song::all()); // returns a DataCollection of SongData objects
 SongData::collection(Song::paginate()); // returns a PaginatedDataCollection of SongData objects
-SongData::collection(Song::cursorPaginate()); // returns a CursorPaginatedCollection of SongData objects
+SongData::collection(Song::cursorPaginate()); // returns a CursorPaginatedDataCollection of SongData objects
 ```
 
 This method was removed with version v4 of the package in favor for the more powerful `collect` method. The `collection`
