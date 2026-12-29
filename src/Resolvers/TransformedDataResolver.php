@@ -265,7 +265,10 @@ class TransformedDataResolver
         }
 
         $shouldUseDefaultDataTransformer = $transformer instanceof ArrayableTransformer
-            && $property->type->kind->isDataRelated();
+            && ($property->type->kind->isDataRelated()
+                || ($property->type->kind->isNonDataIteratable()
+                    && is_iterable($value)
+                    && config('data.features.cast_and_transform_iterables')));
 
         if ($shouldUseDefaultDataTransformer) {
             return null;
