@@ -396,3 +396,25 @@ it('can cast date times with nanosecond precision and a timezone offset by trunc
     'zero offset, 9 digits' => ['2026-03-10T09:55:56.969827247+00:00', "Y-m-d\TH:i:s.uP"],
     'Z suffix, 7 digits' => ['2026-03-10T09:55:56.9918655Z', "Y-m-d\TH:i:s.u\Z"],
 ]);
+
+it('fails when the date overflows into another day instead of rolling over', function (string $property, string $value, string $format) {
+    $caster = new DateTimeInterfaceCast($format);
+
+    $class = new class () {
+        public Carbon $carbon;
+
+        public DateTimeImmutable $dateTimeImmutable;
+    };
+
+    $caster->cast(
+        FakeDataStructureFactory::property($class, $property),
+        $value,
+        [],
+        CreationContextFactory::createFromConfig($class::class)->get()
+    );
+})->with([
+    'invalid day of month' => ['dateTimeImmutable', '2024-02-30', 'Y-m-d'],
+    'invalid month' => ['dateTimeImmutable', '2024-13-01', 'Y-m-d'],
+    'invalid time' => ['dateTimeImmutable', '2024-01-01 25:00:00', 'Y-m-d H:i:s'],
+    'invalid day of month for carbon' => ['carbon', '2024-02-30', 'Y-m-d'],
+])->throws(Spatie\LaravelData\Exceptions\CannotCastDate::class);
